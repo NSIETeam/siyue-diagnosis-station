@@ -493,3 +493,10 @@
   .rp-parent .sheet{break-after:page;break-inside:auto}
   .rp-parent .sheet:last-child{break-after:auto}
 }
+
+/* --- 窄屏：表格列宽按内容重新分配，别把页面撑出横向滚动条 --- */
+@media screen and (max-width:700px){
+  .rp table{table-layout:auto;width:100%;min-width:0}
+  .rp th,.rp td{padding-left:5px;padding-right:5px}
+  .rp th{white-space:normal}
+}

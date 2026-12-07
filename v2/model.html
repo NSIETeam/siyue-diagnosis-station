@@ -13,7 +13,7 @@
 *{box-sizing:border-box}
 body{margin:0;background:#FBF7F2;color:var(--ink);
  font:16px/1.6 "PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif}
-.cfg{max-width:680px;margin:0 auto;padding:38px 20px 72px}
+.cfg{max-width:680px;margin:0 auto;padding:30px 20px 72px}
 .eyebrow{margin:0 0 6px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--hot);font-weight:700}
 h1{margin:0 0 8px;font-size:28px;letter-spacing:-.01em}
 .sub{margin:0 0 22px;color:var(--ink2);font-size:14.5px;max-width:44em}
@@ -44,9 +44,30 @@ button:disabled{opacity:.55;cursor:default}
 @media (max-width:520px){.row{grid-template-columns:1fr}}
 @media print{.acts,.back{display:none}}
 </style>
+<link rel="stylesheet" href="assets/page-nav.css?v=43">
+<script defer src="assets/page-nav.js"></script>
+<link rel="stylesheet" href="assets/campus-layout.css">
+<script defer src="assets/campus-layout.js"></script>
+<link rel="stylesheet" href="assets/theme-orange.css">
 </head>
-<body data-model-config>
-<main class="cfg">
+<body class="campus-app edition-two" data-model-config>
+
+<header class="site-header">
+  <nav class="site-nav" aria-label="主导航">
+    <div class="page-controls">
+      <a id="page-back" href="v2/" aria-label="返回" title="返回">
+        <svg width="22" height="22" aria-hidden="true" focusable="false"><use href="assets/icons/navigation.svg#back"></use></svg>
+      </a>
+      <a id="page-home" href="v2/" aria-label="首页" title="首页">
+        <svg width="22" height="22" aria-hidden="true" focusable="false"><use href="assets/icons/navigation.svg#home"></use></svg>
+      </a>
+    </div>
+  </nav>
+</header>
+<script src="assets/global-nav.js"></script>
+
+<main class="sample-shell">
+<div class="cfg">
   <p class="eyebrow">学情诊断 · 系统设置</p>
   <h1>模型配置</h1>
   <p class="sub">用于生成诊断评语与失分归因文案。密钥只存放在服务端，页面始终只显示打码片段；测试连接由服务端发起，浏览器拿不到明文。</p>
@@ -93,6 +114,7 @@ button:disabled{opacity:.55;cursor:default}
   </form>
 
   <a class="back" href="v2/">← 返回学情诊断</a>
+</div>
 </main>
 <script src="v2/model.js"></script>
 </body>

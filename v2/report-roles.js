@@ -20,7 +20,7 @@
   var ROLE_NAMES = { parent: '家长版', student: '学生版', teacher: '老师版' };
   var ROLE_NOTES = {
     parent: '2 页 · A4 正反两面 · 讲清水平、丢分、班型',
-    student: '9 页 · 错题重做 + 同类题 · 先做后对答案',
+    student: '9 页左右 · 错题重做 + 同类题 · 先做后对答案',
     teacher: '3 页 · 数据全量 + 判断 · 现场诊断用'
   };
 

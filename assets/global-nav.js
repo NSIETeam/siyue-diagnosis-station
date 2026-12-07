@@ -43,7 +43,8 @@
     </details>`);
   const menu = nav.querySelector('#atlas-menu');
   const pageName = menu.querySelector('.atlas-page-name');
-  pageName.textContent = route === 'v2/sample.html' ? '示例报告' : routeLabel;
+  const routeLabels = { 'v2/sample.html': '示例报告', 'v2/report.html': '诊断报告', 'v2/model.html': '模型配置' };
+  pageName.textContent = routeLabels[route] || routeLabel;
   function addLink(parent, label, url, className) {
     const link = document.createElement('a');
     link.className = className;

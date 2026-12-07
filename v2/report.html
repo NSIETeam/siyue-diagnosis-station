@@ -10,8 +10,37 @@
 <link rel="stylesheet" href="v2/report.css">
 <link rel="stylesheet" href="v2/report-extra.css">
 <link rel="stylesheet" href="v2/report-roles.css">
+<link rel="stylesheet" href="assets/page-nav.css?v=43">
+<script defer src="assets/page-nav.js"></script>
+<link rel="stylesheet" href="assets/campus-layout.css">
+<script defer src="assets/campus-layout.js"></script>
+<link rel="stylesheet" href="assets/theme-orange.css">
+<style>
+/* 平台外壳里的报告工具栏：让到顶栏下方，别盖住平台导航 */
+body.campus-app .rp-toolbar{top:var(--campus-header);z-index:20;max-width:960px;margin:0 auto}
+@media screen and (max-width:960px){
+  body.campus-app .rp-toolbar{flex-wrap:wrap}
+  body.campus-app .rp-toolbar .hint{margin-right:0;flex-basis:100%}
+}
+</style>
 </head>
-<body data-report-app="owner">
+<body class="campus-app edition-two" data-report-app="owner">
+
+<header class="site-header">
+  <nav class="site-nav" aria-label="主导航">
+    <div class="page-controls">
+      <a id="page-back" href="v2/paper.html" aria-label="返回" title="返回">
+        <svg width="22" height="22" aria-hidden="true" focusable="false"><use href="assets/icons/navigation.svg#back"></use></svg>
+      </a>
+      <a id="page-home" href="v2/" aria-label="首页" title="首页">
+        <svg width="22" height="22" aria-hidden="true" focusable="false"><use href="assets/icons/navigation.svg#home"></use></svg>
+      </a>
+    </div>
+  </nav>
+</header>
+<script src="assets/global-nav.js"></script>
+
+<main class="sample-shell">
 
 <div class="toolbar rp-toolbar">
   <span class="rp-roles" role="tablist" aria-label="换版式">
@@ -25,7 +54,9 @@
   <button class="btn solid" id="rpt-print" type="button">打印 / 存为 PDF</button>
 </div>
 
-<main id="rpt-root"></main>
+<div id="rpt-root"><div class="rpt-loading">正在读取诊断记录…</div></div>
+
+</main>
 
 <script src="v2/report-roles.js"></script>
 </body>
