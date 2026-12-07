@@ -34,6 +34,7 @@ PAPER_MAX_BODY = 320 * 1024
 PAPER_MAX_REPORT = 256 * 1024
 PAPER_PAGE_EXT = dict(jpg="image/jpeg", png="image/png", pdf="application/pdf")
 ANNOT = Path(os.environ.get("DIAG_ANNOT", "/var/lib/siyue-diagnostics/annotations")).resolve()
+MODEL = Path(os.environ.get("DIAG_MODEL", "/var/lib/siyue-diagnostics/model.json")).resolve()
 ANNOT_TAGS = ("copy", "layout", "interact", "data", "bug")
 ANNOT_TAG_NAME = dict(copy="文案", layout="布局", interact="交互", data="数据", bug="问题")
 ANNOT_PAGE_RE = re.compile(r"^[A-Za-z0-9_./-]{1,120}$")
@@ -643,6 +644,189 @@ a{background:#151515;color:white}#status{min-height:1.7rem}</style></head><body>
 <p>使用校区错题打印账号。在新标签页完成登录，回到本页即可继续。</p><nav><a href="/miniapp/workbench/" target="_blank" rel="noopener">登录工作台账号</a>
 <button id="enter" type="button">已登录，进入诊断</button></nav><p role="status" id="status"></p></main><script src="/diagnostics/login.js"></script></body></html>"""
 
+# ---------------------------------------------------------------- 模型配置
+MODEL_LOCK = threading.Lock()
+MODEL_NETLOC_RE = re.compile(r"^([A-Za-z0-9.\-]+)(:\d{2,5})?$")
+
+def model_read():
+    try:
+        data = json.loads(MODEL.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+def model_public():
+    """给页面的样子：密钥只回打码片段，永远不回原文。"""
+    data = model_read()
+    key = str(data.get("apiKey") or "")
+    return {"baseUrl": str(data.get("baseUrl") or ""), "model": str(data.get("model") or ""),
+            "temperature": data.get("temperature", 0.3), "maxTokens": data.get("maxTokens", 1200),
+            "timeout": data.get("timeout", 30), "hasKey": bool(key),
+            "keyHint": (key[:6] + "…" + key[-4:]) if len(key) > 12 else "",
+            "updatedAt": str(data.get("updatedAt") or ""), "updatedBy": str(data.get("updatedBy") or "")}
+
+def model_save(data):
+    with MODEL_LOCK:
+        MODEL.parent.mkdir(parents=True, exist_ok=True)
+        tmp = MODEL.with_name(MODEL.name + ".tmp")
+        handle = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(handle, "w", encoding="utf-8") as out:
+            json.dump(data, out, ensure_ascii=False, indent=2)
+        os.replace(tmp, MODEL)
+
+def model_endpoint(base):
+    """把基址补成 chat/completions 的完整地址，并挡掉内网目标，避免被当成探测工具。"""
+    import ipaddress
+    import socket
+    from urllib.parse import urlsplit
+    base = str(base or "").strip().rstrip("/")
+    if not base:
+        return None, None, "请填接口地址"
+    if not base.lower().startswith("https://"):
+        return None, None, "接口地址必须以 https:// 开头"
+    if len(base) > 300:
+        return None, None, "接口地址过长"
+    parts = urlsplit(base)
+    if not parts.hostname or not MODEL_NETLOC_RE.match(parts.netloc):
+        return None, None, "接口地址只能包含主机、端口和路径"
+    if parts.query or parts.fragment:
+        return None, None, "接口地址不要带查询参数"
+    caller = parts.path or ""
+    if not re.fullmatch(r"(/[A-Za-z0-9._\-]*)*", caller):
+        return None, None, "接口路径只能包含字母、数字与 - _ . /"
+    try:
+        infos = socket.getaddrinfo(parts.hostname, parts.port or 443, proto=socket.IPPROTO_TCP)
+    except (OSError, UnicodeError):
+        return None, None, "域名解析失败，检查接口地址是否写错"
+    for info in infos:
+        try:
+            ip = ipaddress.ip_address(info[4][0])
+        except ValueError:
+            continue
+        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast:
+            return None, None, "接口地址指向内网或保留地址，已拒绝"
+    url = base if base.endswith("/chat/completions") else base + "/chat/completions"
+    return url, parts, None
+
+def model_probe(cfg):
+    """服务端发一次最小请求验证可用性；密钥不出服务端，浏览器也就无从跨域。"""
+    import ssl
+    import time as _time
+    from http.client import HTTPSConnection
+    from urllib.parse import urlsplit
+    url, _, err = model_endpoint(cfg.get("baseUrl"))
+    if err:
+        return {"ok": False, "error": err}
+    if not str(cfg.get("apiKey") or ""):
+        return {"ok": False, "error": "还没填 API 密钥"}
+    if not str(cfg.get("model") or ""):
+        return {"ok": False, "error": "还没填模型名"}
+    parts = urlsplit(url)
+    try:
+        timeout = min(20, max(5, int(cfg.get("timeout") or 30)))
+    except (TypeError, ValueError):
+        timeout = 20
+    payload = json.dumps({"model": str(cfg.get("model")),
+                          "messages": [{"role": "user", "content": "ping"}],
+                          "max_tokens": 8, "temperature": 0, "stream": False}).encode()
+    conn = None
+    status = 0
+    raw = b""
+    started = _time.time()
+    try:
+        conn = HTTPSConnection(parts.hostname, parts.port or 443, timeout=timeout,
+                               context=ssl.create_default_context())
+        conn.request("POST", parts.path or "/chat/completions", body=payload,
+                     headers={"Content-Type": "application/json", "Accept": "application/json",
+                              "User-Agent": "siyue-diagnostics/model-check",
+                              "Authorization": "Bearer " + str(cfg.get("apiKey"))})
+        res = conn.getresponse()
+        status = res.status
+        raw = res.read(8000)
+        latency = int((_time.time() - started) * 1000)
+    except (OSError, HTTPException) as exc:
+        return {"ok": False, "error": "连不上：" + str(exc)[:160]}
+    finally:
+        if conn is not None:
+            conn.close()
+    if status != 200:
+        detail = ""
+        try:
+            parsed = json.loads(raw.decode("utf-8", "replace"))
+            error = parsed.get("error") if isinstance(parsed, dict) else None
+            detail = str((error or {}).get("message") if isinstance(error, dict) else
+                         (error or parsed.get("message") or ""))[:200]
+        except (ValueError, AttributeError):
+            detail = raw.decode("utf-8", "replace")[:200]
+        return {"ok": False, "latencyMs": latency, "error": "HTTP " + str(status) + ("：" + detail if detail else "")}
+    sample = ""
+    try:
+        parsed = json.loads(raw.decode("utf-8", "replace"))
+        choice = (parsed.get("choices") or [{}])[0] or {}
+        sample = str(((choice.get("message") or {}).get("content")) or "")[:80]
+    except (ValueError, AttributeError, IndexError):
+        sample = ""
+    return {"ok": True, "latencyMs": latency, "sample": sample}
+
+def model_api(env, action, actor, method, head, reply):
+    """模型配置：读回打码值；保存与测试都要带平台身份头，且只允许同源 POST。"""
+    if env.get("HTTP_X_DIAGNOSTICS_USER") != actor["key"]:
+        return reply(403)
+    if action == "get" and method in ("GET", "HEAD"):
+        return reply(200, json.dumps(model_public(), ensure_ascii=False), "application/json; charset=utf-8")
+    if action not in ("save", "test"):
+        return reply(404)
+    if method != "POST":
+        return reply(405)
+    if env.get("HTTP_ORIGIN") != ORIGIN or env.get("HTTP_SEC_FETCH_SITE") not in (None, "same-origin"):
+        return reply(403)
+    if env.get("CONTENT_TYPE", "").split(";")[0] != "application/json":
+        return reply(415)
+    try:
+        size = int(env.get("CONTENT_LENGTH") or "0")
+        if not 1 <= size <= 16 * 1024:
+            return reply(413)
+        body = json.loads(env["wsgi.input"].read(size))
+    except (ValueError, KeyError, TypeError):
+        return reply(400)
+    if not isinstance(body, dict):
+        return reply(400)
+
+    def bad(message):
+        return reply(400, json.dumps({"error": message}, ensure_ascii=False), "application/json; charset=utf-8")
+
+    saved = model_read()
+    cfg = {"baseUrl": paper_text(body.get("baseUrl"), 300),
+           "model": paper_text(body.get("model"), 120),
+           "apiKey": paper_text(body.get("apiKey"), 300) or str(saved.get("apiKey") or "")}
+
+    def number(value, low, high, fallback):
+        try:
+            num = float(value)
+        except (TypeError, ValueError):
+            return fallback
+        return min(high, max(low, num))
+
+    cfg["temperature"] = round(number(body.get("temperature"), 0, 2, saved.get("temperature", 0.3)), 2)
+    cfg["maxTokens"] = int(number(body.get("maxTokens"), 1, 32000, saved.get("maxTokens", 1200)))
+    cfg["timeout"] = int(number(body.get("timeout"), 5, 120, saved.get("timeout", 30)))
+
+    if action == "test":
+        return reply(200, json.dumps(model_probe(cfg), ensure_ascii=False), "application/json; charset=utf-8")
+
+    _, _, err = model_endpoint(cfg["baseUrl"])
+    if err:
+        return bad(err)
+    if not cfg["model"]:
+        return bad("请填模型名，例如 deepseek-chat")
+    if not cfg["apiKey"]:
+        return bad("请填 API 密钥")
+    model_save({"baseUrl": cfg["baseUrl"], "model": cfg["model"], "apiKey": cfg["apiKey"],
+                "temperature": cfg["temperature"], "maxTokens": cfg["maxTokens"], "timeout": cfg["timeout"],
+                "updatedAt": datetime.now(TZ).isoformat(timespec="seconds"), "updatedBy": actor["name"]})
+    return reply(200, json.dumps(model_public(), ensure_ascii=False), "application/json; charset=utf-8")
+
+
 def application(env, start):
     path, method = env["PATH_INFO"], env["REQUEST_METHOD"]
     head = method=="HEAD"
@@ -655,7 +839,7 @@ def application(env, start):
         return reply(404)
     api = rel.startswith("api/")
     if (method not in ("GET","HEAD","POST") or (method=="POST" and rel!="api/events"
-            and not rel.startswith(("api/paper/", "api/annotate/")))):
+            and not rel.startswith(("api/paper/", "api/annotate/", "api/model/")))):
         return reply(405)
     if rel=="login.js" and method in ("GET","HEAD"):
         return reply(200,(ROOT/rel).read_bytes(),"text/javascript; charset=utf-8")
@@ -675,6 +859,8 @@ def application(env, start):
         return paper_api(env, rel[len("api/paper/"):], actor, method, head, reply)
     if rel.startswith("api/annotate/"):
         return annot_api(env, rel[len("api/annotate/"):], actor, method, head, reply)
+    if rel.startswith("api/model/"):
+        return model_api(env, rel[len("api/model/"):], actor, method, head, reply)
     if rel == "api/bank/search":
         if method != "GET":
             return reply(405)
