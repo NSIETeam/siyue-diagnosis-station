@@ -4,81 +4,33 @@
 <base href="../">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>相反数 · 示例诊断报告</title>
-<meta name="description" content="七年级数学相反数示例诊断报告，包含知识图谱、考试速览、五维方案、作答依据和带走练习。">
-<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20fill%3D%22%23000%22%2F%3E%3Cpath%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%221.9%22%20stroke-linejoin%3D%22round%22%20d%3D%22M9.5%206.5h8l6%206v13h-14z%22%2F%3E%3Cpath%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%221.5%22%20stroke-linejoin%3D%22round%22%20d%3D%22M17.5%206.5v6h6%22%2F%3E%3Cpath%20fill%3D%22%23fff%22%20d%3D%22M11.5%2019h4.5v1.2h-4.5zM11.5%2022h7v1.2h-7z%22%2F%3E%3C%2Fsvg%3E">
-
-<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
-<link rel="stylesheet" href="assets/wizard.css">
-<meta name="theme-color" content="#ffffff">
-<link rel="stylesheet" href="assets/page-nav.css?v=43">
-<script defer src="assets/page-nav.js"></script>
-<link rel="stylesheet" href="assets/report-insights.css">
-<link rel="stylesheet" href="assets/exam-evidence.css">
-<link rel="stylesheet" href="assets/report-knowledge.css">
-<link rel="stylesheet" href="assets/report-dimensions.css">
-<link rel="stylesheet" href="assets/report-practice.css">
-<link rel="stylesheet" href="assets/report-school-exams.css">
-<link rel="stylesheet" href="v2/layout.css">
-<link rel="stylesheet" href="v2/sample.css">
-<link rel="stylesheet" href="assets/campus-layout.css">
-<script defer src="assets/campus-layout.js"></script>
-<link rel="stylesheet" href="v2/report-layout.css">
-<link rel="stylesheet" href="assets/theme-orange.css">
+<title>示例诊断报告 · 思跃培优</title>
+<meta name="description" content="以七年级数学一元一次方程为示例的诊断报告，按家长版版式呈现：考试速览、失分题、模块掌握、班型定位与三层面归因。">
+<meta name="theme-color" content="#FFFDFA">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2032%2032%22%3E%3Crect%20width%3D%2232%22%20height%3D%2232%22%20fill%3D%22%23F97316%22%2F%3E%3Cpath%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%221.9%22%20stroke-linejoin%3D%22round%22%20d%3D%22M9.5%206.5h8l6%206v13h-14z%22%2F%3E%3C%2Fsvg%3E">
+<link rel="stylesheet" href="v2/report.css">
+<link rel="stylesheet" href="v2/report-extra.css">
+<link rel="stylesheet" href="v2/report-roles.css">
+<style>
+/* 示例页专用的收边：表格按固定列宽排，最后一列吃掉剩余宽度，
+   长句就地折行，避免文字贴到卡片边框上（实测会溢出 5~6px）。 */
+#rpt-root table{table-layout:fixed;width:100%;min-width:0}
+#rpt-root th,#rpt-root td{overflow-wrap:anywhere;word-break:break-word}
+</style>
 </head>
-<body class="campus-app edition-two" data-example-report>
-<header class="site-header">
-  <nav class="site-nav" aria-label="主导航">
-    <div class="page-controls">
-    <a id="page-back" href="v2/" aria-label="返回" title="返回">
-      <svg width="22" height="22" aria-hidden="true" focusable="false"><use href="assets/icons/navigation.svg#back"></use></svg>
-    </a>
-    <a id="page-home" href="v2/" aria-label="首页" title="首页">
-      <svg width="22" height="22" aria-hidden="true" focusable="false"><use href="assets/icons/navigation.svg#home"></use></svg>
-    </a>
-  </div>
-  </nav>
-</header>
-<script src="assets/global-nav.js"></script>
-<script src="assets/question-search.js"></script>
-<script src="assets/search-actions.js"></script>
-<script src="assets/vendor/katex.min.js"></script>
-<script src="assets/question-math.js"></script>
-<script src="assets/question-preview.js"></script>
-<script src="explore/search.js"></script>
+<body data-report-app="sample">
 
+<div class="toolbar rp-toolbar">
+  <span class="hint" id="rpt-sample-note">示例数据 · 家长版版式（A4 两页）</span>
+  <a class="btn ghost" href="v2/">返回学情诊断</a>
+  <a class="btn ghost" href="v2/paper.html">自己录一份</a>
+  <button class="btn solid" id="rpt-print" type="button">打印 / 存为 PDF</button>
+</div>
 
-<main class="sample-shell">
-  <header class="report-cover">
-    <p class="sample-meta"><span>示例报告</span> 七年级上册 · 数学 · 4 题</p>
-    <h1>相反数诊断报告</h1>
-    <p class="sample-finding">易错步骤：分数变号、用相反数的关系列方程。</p>
-  </header>
-  <div id="sample-status" role="status">正在读取知识图谱与题目…</div>
-  <div class="sample-content" hidden>
-    <div id="knowledge" class="report-insights"></div>
-    <div id="exams" class="report-insights"></div>
-    <div id="abilities" class="report-insights"></div>
-    <section class="sample-panel trial">
-      <h2>补学与复测</h2>
-      <dl class="lesson-steps">
-        <div><dt>先练</dt><dd>在数轴上标出 ¾ 和 −¾，再写出两数之和。</dd></div>
-        <div><dt>复测</dt><dd>换一组分数和一道含未知数的题，独立变号、列式。</dd></div>
-      </dl>
-    </section>
-    <details id="evidence" class="report-fold">
-      <summary>逐题作答<span id="sample-score"></span></summary>
-      <div id="sample-answers"></div>
-    </details>
-    <div id="practice" class="report-insights"></div>
-  </div>
-  <div class="sample-end"><a class="start-again" href="v2/">开始一份诊断</a></div>
-</main>
-<script src="assets/report-knowledge.js"></script>
-<script src="assets/report-dimensions.js"></script>
-<script src="assets/exam-evidence.js"></script>
-<script src="assets/report-exams.js"></script>
-<script src="assets/report-practice.js"></script>
+<main id="rpt-root"><div class="rpt-loading">正在排版示例报告…</div></main>
+
+<script src="v2/report-roles.js"></script>
+<script src="v2/sample-demo.js"></script>
 <script src="v2/sample.js"></script>
 </body>
 </html>
