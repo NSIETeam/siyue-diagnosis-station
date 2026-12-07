@@ -2,7 +2,7 @@
 @media screen {
   .campus-app .clinic-intro {
     display:flex; align-items:center; justify-content:space-between; gap:16px;
-    min-height:0; margin:0 0 22px; padding:0; border-radius:0; background:transparent; color:var(--campus-ink);
+    min-height:0; margin:0 0 22px; padding:0; border:0; box-shadow:none; border-radius:0; background:transparent; color:var(--campus-ink);
   }
   .clinic-intro h1 {font-size:clamp(26px,2.5vw,34px);line-height:1.25;letter-spacing:-.04em}
   .clinic-intro p {margin:7px 0 0;color:var(--campus-muted);font-size:15px;line-height:1.55}
@@ -32,7 +32,7 @@
     align-items:start;justify-items:start;align-content:start;padding:16px;
     border:1px solid var(--campus-line);border-radius:var(--campus-radius);color:var(--campus-ink);box-shadow:none;
   }
-  .campus-app .pick .subject-icon {width:34px;height:34px;border-radius:7px;background:#faf4ef;color:#c15d15}
+  .campus-app .pick .subject-icon {width:34px;height:34px;border-radius:0;background:none;color:#c15d15}
   .campus-app .pick strong {margin:2px 0 0;font-size:18px;line-height:1.4}
   .campus-app .pick small,.campus-app .pick:hover small {margin:0;font-size:13px;line-height:1.5;color:var(--campus-muted)}
   .campus-app .grid .pick:hover,.campus-app .grid .pick:focus-visible,
@@ -129,9 +129,9 @@
   .case-graph small {font-size:12px;color:#7f624d}
   .case-graph a {display:grid;place-items:center;min-height:44px;border:1px solid #d7c0b0;border-radius:5px;padding:6px;background:white;color:#644025;font-size:14px;font-weight:600;line-height:1.35;text-decoration:none}
   .case-graph .case-focus a,.case-graph a:hover {background:var(--campus-blue);border-color:var(--campus-blue);color:white}
-  .campus-app .pick[data-subject=chinese] .subject-icon,.campus-app .pick[data-subject=history] .subject-icon {color:#8a5139;background:#faf0e6}
-  .campus-app .pick[data-subject=biology] .subject-icon,.campus-app .pick[data-subject=science] .subject-icon {color:#6a452a;background:#f4ece7}
-  .campus-app .pick[data-subject=chemistry] .subject-icon,.campus-app .pick[data-subject=morality] .subject-icon {color:#8b6e59;background:#f9f2ed}
+  .campus-app .pick[data-subject=chinese] .subject-icon,.campus-app .pick[data-subject=history] .subject-icon {color:#8a5139}
+  .campus-app .pick[data-subject=biology] .subject-icon,.campus-app .pick[data-subject=science] .subject-icon {color:#6a452a}
+  .campus-app .pick[data-subject=chemistry] .subject-icon,.campus-app .pick[data-subject=morality] .subject-icon {color:#8b6e59}
 }
 @media screen and (max-width:760px) {
   .campus-app .shell:has(#view>.grid) .clinic-case {grid-template-columns:1fr}

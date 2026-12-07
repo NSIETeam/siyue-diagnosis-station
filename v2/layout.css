@@ -31,7 +31,7 @@ body.edition-two .site-header{border-color:#e1dedb;background:#fff}
 .edition-two .grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
 .edition-two .pick{--tile:#ede8e5;--glyph:#644c3b;min-height:139px;padding:15px 16px 14px;background:#fff;border:1px solid #ded9d5;border-radius:12px;box-shadow:0 2px 4px #3a2b2104;gap:0;color:#36261a;transition:box-shadow .18s,border-color .18s,transform .18s}
 .edition-two .pick:hover,.edition-two .pick:focus-visible{background:#fff;border-color:#978375;box-shadow:0 5px 15px #44332711;transform:translateY(-2px);color:#372518}.edition-two .pick:focus-visible{outline:2px solid #543a28;outline-offset:2px}
-.subject-icon{width:33px;height:33px;display:grid;place-items:center;border-radius:8px;background:var(--tile);color:var(--glyph)}.subject-icon svg{width:22px;height:22px}
+.subject-icon{width:33px;height:33px;display:grid;place-items:center;border-radius:0;background:none;color:var(--glyph)}.subject-icon svg{width:22px;height:22px}
 .edition-two .pick strong{font-size:18px;line-height:1.4;margin-top:12px;letter-spacing:.01em}
 .edition-two .pick small,.edition-two .pick:hover small{font-size:13px;line-height:1.55;color:#665a52;margin-top:2px}.edition-two .pick .pick-count{display:none}
 .pick[data-subject=chinese],.pick[data-subject=history]{--tile:#f7e9dd;--glyph:#935e3b}.pick[data-subject=english],.pick[data-subject=geography]{--tile:#f0e8e3;--glyph:#765741}

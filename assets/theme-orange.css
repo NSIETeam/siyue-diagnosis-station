@@ -65,7 +65,7 @@ body .step-head p{color:#8A7461}
 body .site-header{border-bottom-color:#EFE0CE;background:rgba(255,253,250,.94);backdrop-filter:blur(6px)}
 body .campus-rail{background:#FFFDFA;border-right-color:#EFE0CE}
 body .campus-rail a{color:#5C4632;border-radius:8px}
-body .campus-rail a:hover{background:#FFF3E6;color:#B8430A}
+body .campus-rail a:hover{background:none;color:#B8430A}
 body .campus-rail a[aria-current=page]{background:#FFEDD5;color:#B8430A;font-weight:700}
 body .campus-brand{color:#2A1B0E}
 
@@ -109,7 +109,6 @@ body .pick:hover,body .pick:focus-visible{
 body .pick:focus-visible{outline:2px solid #F97316;outline-offset:2px}
 body .pick strong{font-family:"Songti SC","STSong",serif;font-weight:700}
 body .pick small,body .pick:hover small{color:#8A7461}
-.subject-icon{border-radius:9px}
 .pick[data-subject=chinese],.pick[data-subject=history]{--tile:#FFF1E2;--glyph:#B8430A}
 .pick[data-subject=english],.pick[data-subject=geography]{--tile:#FDF3E4;--glyph:#A9762B}
 .pick[data-subject=physics],.pick[data-subject=morality]{--tile:#FFF4EA;--glyph:#C2510F}
@@ -142,7 +141,7 @@ body .btn[disabled]:hover{background:#FFF7ED;color:#B7A38C}
 /* ---------- 选项 / 选中态 ---------- */
 body .ed.on,
 body .qopt[aria-checked=true]{
-  background:#FFF3E6;color:#B8430A;border-color:#FB923C;box-shadow:none;
+  background:none;color:#B8430A;border-color:#FB923C;box-shadow:none;
 }
 body .vol:hover,body .ed:hover{background:#FFFAF4;box-shadow:0 0 0 1px #F3D9BF;color:#2A1B0E}
 body .vol:hover :is(small,em){color:#8A7461}
@@ -191,17 +190,17 @@ body ::-webkit-scrollbar-thumb{background:#EFE0CE;border-radius:6px}
 body ::-webkit-scrollbar-thumb:hover{background:#E3CBB0}
 
 /* ---------- 学科图标统一成暖色 ---------- */
-body .pick .subject-icon{--tile:#FFF3E6;--glyph:#B8430A;background:#FFF3E6;color:#B8430A}
+body .pick .subject-icon{--tile:#FFF3E6;--glyph:#B8430A;background:none;color:#B8430A}
 body .pick[data-subject=chinese] .subject-icon,
-body .pick[data-subject=history] .subject-icon{background:#FFF1E2;color:#B8430A}
+body .pick[data-subject=history] .subject-icon{background:none;color:#B8430A}
 body .pick[data-subject=english] .subject-icon,
-body .pick[data-subject=geography] .subject-icon{background:#FDF3E4;color:#A9762B}
+body .pick[data-subject=geography] .subject-icon{background:none;color:#A9762B}
 body .pick[data-subject=biology] .subject-icon,
-body .pick[data-subject=science] .subject-icon{background:#FBF4E4;color:#96702A}
+body .pick[data-subject=science] .subject-icon{background:none;color:#96702A}
 body .pick[data-subject=physics] .subject-icon,
-body .pick[data-subject=morality] .subject-icon{background:#FFF4EA;color:#C2510F}
-body .pick[data-subject=chemistry] .subject-icon{background:#FFF7E3;color:#9A7420}
-body .pick[data-subject=math] .subject-icon{background:#FFF3E6;color:#E2570B}
+body .pick[data-subject=morality] .subject-icon{background:none;color:#C2510F}
+body .pick[data-subject=chemistry] .subject-icon{background:none;color:#9A7420}
+body .pick[data-subject=math] .subject-icon{background:none;color:#E2570B}
 
 /* ---------- 示例报告卡片：蓝底先修链改成暖色 ---------- */
 body .case-graph{
@@ -241,7 +240,7 @@ body .badge,body .tag,body .chip,body .pill{border-color:#FED7AA}
 body .pill[aria-current=true],
 body .chip.on,
 body .seg button[aria-pressed=true],
-body .segmented button[aria-current=true]{background:#FFF1E2;color:#B8430A;border-color:#FB923C}
+body .segmented button[aria-current=true]{background:none;color:#B8430A;border-color:#FB923C}
 body .progress,body .bar{background:#F6EADC}
 body .progress>i,body .progress>span,body .bar>i{background:#F97316}
 body .link,body a.link,body .text-primary{color:#B8430A}
@@ -260,3 +259,9 @@ body .btn-ghost:hover,body .btn.ghost:hover{background:#FFEDD5;color:#B8430A;bor
 body .btn-ghost:disabled{color:#B7A38C;border-color:#EFE0CE;background:#FFF7ED}
 body .paper-head .btn{background:#fff;color:#B8430A;border-color:#FED7AA}
 body .paper-head .btn:hover{background:#FFEDD5;border-color:#FB923C;color:#B8430A}
+
+
+/* ---------- 学科图标去掉圆角矩形底色（最终兜底） ---------- */
+body .campus-app .subject-icon,
+body .campus-app .pick .subject-icon,
+body .campus-app .pick[data-subject] .subject-icon{background:none;border-radius:0;box-shadow:none}

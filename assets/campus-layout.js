@@ -15,7 +15,7 @@
   const logo = document.createElement('img');
   logo.src = url('assets/icons/siyue-peiyou-logo.png');
   logo.alt = '思跃培优';
-  brand.append(logo, document.createTextNode('学情诊断'));
+  brand.append(logo);
   header.prepend(brand);
 
   const icons = {

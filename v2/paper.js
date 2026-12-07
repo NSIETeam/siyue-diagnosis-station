@@ -700,7 +700,9 @@
   /* ---------- 记录 ---------- */
   function loadHistory() {
     var box = $('#history-list');
-    if (!state.studentId) { box.innerHTML = '<p class="hint">先选一个学生，这里会列出他的每一次试卷诊断。</p>'; return; }
+    var sec = box.parentNode;
+    if (!state.studentId) { box.innerHTML = ''; if (sec) sec.hidden = true; return; }
+    if (sec) sec.hidden = false;
     api('list?student=' + encodeURIComponent(state.studentId), { credentials: 'same-origin' })
       .then(function (rows) {
         box.innerHTML = '';

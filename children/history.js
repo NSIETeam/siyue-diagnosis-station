@@ -586,7 +586,8 @@
   }
 
   function updateTitles() {
-    document.querySelector('main h1').textContent = view === 'leads' ? '线索池' : '诊断记录';
+    var head = document.querySelector('main h1');
+    if (head) head.textContent = view === 'leads' ? '线索池' : '诊断记录';
     document.title = (view === 'leads' ? '线索池' : '诊断记录') + ' · 学情诊断';
   }
   updateTitles();
