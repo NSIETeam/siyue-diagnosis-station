@@ -3,7 +3,7 @@
  * 改了 SHELL 或 DATA 列表、或数据结构变了，就把 VERSION 加一。 */
 'use strict';
 
-var VERSION = 'v55';
+var VERSION = 'v56';
 var CACHE = 'siyue-pwa-' + VERSION;
 var SCOPE = self.registration.scope;
 
@@ -58,6 +58,7 @@ var SHELL = [
   'assets/edge-scroll.js',
   'assets/icons/navigation.svg',
   'assets/icons/siyue-peiyou-logo.png',
+  'assets/icons/siyue-peiyou-logo-wide.png',
   'assets/explore.css?v=43',
   'assets/home.js',
   'assets/report-knowledge.css',

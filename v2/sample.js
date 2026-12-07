@@ -45,6 +45,29 @@
 
   var note = document.getElementById('rpt-role-note');
   var usage = document.getElementById('rpt-usage');
+  var usagePop = document.getElementById('usage-pop');
+
+  /* 用法浮层：点空白处或按 Esc 收起，别挡着报告 */
+  if (usagePop) {
+    /* 窄屏浮层用 fixed，top 跟着图标量，避免压在切换按钮上 */
+    function placeUsage() {
+      if (!usagePop.open || !usage) return;
+      if (!window.matchMedia('(max-width: 960px)').matches) { usage.style.top = ''; return; }
+      var r = usagePop.getBoundingClientRect();
+      usage.style.top = Math.round(r.bottom + 8) + 'px';
+    }
+    usagePop.addEventListener('toggle', placeUsage);
+    window.addEventListener('resize', placeUsage);
+    window.addEventListener('scroll', function () {
+      if (usagePop.open && window.matchMedia('(max-width: 960px)').matches) usagePop.open = false;
+    }, { passive: true });
+    document.addEventListener('click', function (e) {
+      if (usagePop.open && !usagePop.contains(e.target)) usagePop.open = false;
+    });
+    document.addEventListener('keydown', function (e) {
+      if (usagePop.open && e.key === 'Escape') usagePop.open = false;
+    });
+  }
 
   function paintChrome(role) {
     var u = USAGE[role] || USAGE.parent;

@@ -62,7 +62,10 @@
     link.dataset.subject = key;
   }
   const pageList = menu.querySelector('.page-links');
+  /* 中高考真题已并入知识图谱，菜单里不再单列（URL ?exam= 仍可直接访问） */
+  const menuHide = new Set(['v2/?exam=']);
   const pageLinks = pages.map(([path, label]) => {
+    if (menuHide.has(path)) return null;
     const link = addLink(pageList, label, new URL(path, base), 'nav-link');
     if (path === pageRoute) link.setAttribute('aria-current', 'page');
     if (link.origin !== base.origin) { link.target = '_blank'; link.rel = 'noopener noreferrer'; }
@@ -84,7 +87,7 @@
       const url = new URL(path, base);
       if (subject && subject !== 'math' && ['', 'index.html', 'v2/', 'explore/', 'diagnose/', 'wrongbook/', 'finals/'].includes(path)) url.searchParams.set('subject', subject);
       if (path === 'wrongbook/' && (route === '' || newEdition)) url.searchParams.set('child', 'guest');
-      pageLinks[index].href = url;
+      if (pageLinks[index]) pageLinks[index].href = url;
     });
   }
   setSubject(subject);

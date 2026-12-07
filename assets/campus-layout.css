@@ -42,7 +42,8 @@
   flex:none; width:var(--campus-rail); display:flex; gap:10px; align-items:center;
   white-space:nowrap; align-self:stretch; padding:0 18px; font-weight:700; font-size:17px; color:var(--campus-ink);
 }
-.campus-brand img {width:42px;height:37px;object-fit:contain}
+/* 顶栏用裁掉留白的横版 logo（原图上下 65% 是透明边），24px 高才看得清字 */
+.campus-brand img {width:104px;height:24px;object-fit:contain}
 .campus-app .site-header .site-nav {display:grid;width:auto;min-width:0;flex:1;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;max-width:none;margin:0;padding:0}
 .campus-app #atlas-search-input {box-sizing:border-box;height:var(--campus-control);border:1px solid #dfd4cd;border-radius:6px;background:#fdfaf8;color:var(--campus-ink)}
 .campus-app #atlas-search-input:focus {background:white;outline:2px solid #ff771655;outline-offset:0;border-color:var(--campus-blue)}

@@ -17,9 +17,17 @@
 <script defer src="assets/campus-layout.js"></script>
 <link rel="stylesheet" href="assets/theme-orange.css">
 <style>
-/* 平台外壳里的报告工具栏：让到顶栏下方，和报告正文同宽居中，别盖住平台导航 */
-body.campus-app .rp-toolbar{top:var(--campus-header);z-index:20;max-width:960px;margin:0 auto}
-body.campus-app .sample-usage{max-width:960px;margin:0 auto 18px}
+/* 平台外壳里的报告工具栏：和报告正文同宽居中；不吸顶，跟着页面一起往上滚走 */
+body.campus-app .rp-toolbar{position:static;top:auto;z-index:auto;max-width:960px;margin:0 auto}
+/* 三件套用法收成一枚圆圈感叹号，就放在「家长版」那一行的最左边，点开才展开 */
+.usage-pop{position:relative;flex:none}
+.usage-pop>summary{display:grid;place-items:center;width:30px;height:30px;padding:0;margin:0;
+  border:1px solid var(--line);border-radius:50%;background:var(--card);
+  color:var(--o-700);cursor:pointer;list-style:none}
+.usage-pop>summary::-webkit-details-marker{display:none}
+.usage-pop>summary::before{content:none}
+.usage-pop>summary svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round}
+.usage-pop>summary:hover,.usage-pop[open]>summary{background:var(--o-50);border-color:var(--o-200)}
 /* 示例页专用的收边：宽屏按固定列宽排，最后一列吃掉剩余宽度，
    长句就地折行，避免文字贴到卡片边框上（实测会溢出 5~6px）；
    窄屏改用自动列宽，否则固定列宽 + 表头 width 会把表格撑出屏幕。 */
@@ -27,18 +35,22 @@ body.campus-app .sample-usage{max-width:960px;margin:0 auto 18px}
 #rpt-root th,#rpt-root td{overflow-wrap:anywhere;word-break:break-word}
 @media screen and (min-width:701px){#rpt-root table{table-layout:fixed}}
 @media screen and (max-width:700px){#rpt-root table{table-layout:auto}}
-/* 三件套用法条：谁看哪份、打印几页，一眼看清 */
-.sample-usage{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:baseline;
-  padding:12px 16px;border:1px solid var(--line);border-radius:10px;
-  background:var(--card);font-size:13px;color:var(--ink-2);line-height:1.6}
+/* 三件套用法浮层：谁看哪份、打印几页，点开才看 */
+.sample-usage{position:absolute;top:calc(100% + 8px);left:0;z-index:60;
+  display:grid;gap:6px;width:min(540px,calc(100vw - 56px));
+  padding:14px 16px;border:1px solid var(--line);border-radius:10px;
+  background:var(--card);box-shadow:0 10px 28px #3d28191f;
+  font-size:13px;color:var(--ink-2);line-height:1.6;text-align:left}
 .sample-usage b{color:var(--ink)}
 .sample-usage .who{font-weight:700;color:var(--o-700)}
 .sample-usage .mark{display:inline-block;margin-left:2px;padding:1px 7px;border-radius:99px;
   background:var(--o-50);border:1px solid var(--o-200);color:var(--o-700);font-size:12px;font-weight:600}
-@media print{.sample-usage{display:none!important}}
+@media print{.usage-pop{display:none!important}}
 @media screen and (max-width:960px){
-  body.campus-app .rp-toolbar{top:var(--campus-header);flex-wrap:wrap}
+  body.campus-app .rp-toolbar{flex-wrap:wrap}
   body.campus-app .rp-toolbar .hint{margin-right:0;flex-basis:100%}
+  /* 窄屏工具栏是居中排的，图标不一定贴着左边，改成整屏宽的浮层，位置由脚本量 */
+  .sample-usage{position:fixed;left:12px;right:12px;width:auto;top:120px;max-height:calc(100vh - 160px);overflow:auto}
 }
 </style>
 </head>
@@ -61,6 +73,12 @@ body.campus-app .sample-usage{max-width:960px;margin:0 auto 18px}
 <main class="sample-shell">
 
 <div class="toolbar rp-toolbar">
+  <details class="usage-pop" id="usage-pop">
+    <summary aria-label="三件套用法说明" title="三件套用法说明">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9.2"/><path d="M12 11.2v5.6"/><circle cx="12" cy="7.7" r="1.15" fill="currentColor" stroke="none"/></svg>
+    </summary>
+    <div class="sample-usage" id="rpt-usage" aria-live="polite"></div>
+  </details>
   <span class="rp-roles" role="tablist" aria-label="换版式">
     <button class="rp-role" type="button" data-role-btn="parent" role="tab" aria-selected="false">家长版</button>
     <button class="rp-role" type="button" data-role-btn="student" role="tab" aria-selected="false">学生版</button>
@@ -70,8 +88,6 @@ body.campus-app .sample-usage{max-width:960px;margin:0 auto 18px}
   <a class="btn ghost" href="v2/paper.html">自己录一份</a>
   <button class="btn solid" id="rpt-print" type="button">打印 / 存为 PDF</button>
 </div>
-
-<div class="sample-usage" id="rpt-usage" aria-live="polite"></div>
 
 <div id="rpt-root"><div class="rpt-loading">正在排版示例报告…</div></div>
 

@@ -13,7 +13,7 @@
   brand.href = home.href;
   brand.className = 'campus-brand';
   const logo = document.createElement('img');
-  logo.src = url('assets/icons/siyue-peiyou-logo.png');
+  logo.src = url('assets/icons/siyue-peiyou-logo-wide.png');
   logo.alt = '思跃培优';
   brand.append(logo);
   header.prepend(brand);
@@ -31,11 +31,11 @@
   };
   const sections = [
     [['start','开始诊断','v2/'], ['paper','试卷诊断','v2/paper.html'], ['history','诊断记录','children/history.html'], ['leads','线索池','children/history.html?view=leads']],
-    [['graph','知识图谱','explore/'], ['bank','联合题库','v2/?bank='], ['exam','中高考真题','v2/?exam='], ['mistakes','错题本','wrongbook/'], ['sample','示例报告','v2/sample.html']]
+    /* 联合题库、中高考真题并进知识图谱，不再单列（单列入口没人用，反而把侧栏拉长） */
+    [['graph','知识图谱','explore/'], ['mistakes','错题本','wrongbook/'], ['sample','示例报告','v2/sample.html']]
   ];
   const current = route === 'children/history.html' ? (query.get('view') === 'leads' ? 'leads' : 'history') :
-    route === 'v2/' && query.has('exam') ? 'exam' :
-    route === 'v2/' && query.has('bank') ? 'bank' : sections.flat().find(entry => entry[2] === route)?.[0];
+    sections.flat().find(entry => entry[2] === route)?.[0];
   const rail = document.createElement('nav');
   rail.className = 'campus-rail';
   rail.setAttribute('aria-label','校区功能');
