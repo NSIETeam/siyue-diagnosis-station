@@ -620,6 +620,7 @@ def inject(page, actor):
     tag = '<meta name="siyue-diagnostics-user" content="'+actor["key"]+'">'
     if not DEV:
         tag += '<style>html[data-diagnostics-pending] body{visibility:hidden!important}html[data-diagnostics-pending]::after{content:"正在验证工作台登录信息…";position:fixed;top:45%;left:0;right:0;text-align:center}</style>'
+        tag += '<script src="/diagnostics/assets/siyue-client.js"></script>'
         tag += '<script src="/diagnostics/assets/platform.js"></script>'
     tag += '<script src="/diagnostics/assets/annotate.js" defer></script>'
     if not DEV:

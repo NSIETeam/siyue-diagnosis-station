@@ -21,11 +21,24 @@
     if (Array.isArray(saved)) queue = saved.filter(item => item && allowed.has(item.event));
   } catch { /* Storage may be disabled. Keep the current tab functional. */ }
 
-  // 统一后端接入（可选）。默认关闭，线上行为与之前完全一致。
-  // 打开方式：页面里先设 window.SiyueBackend = 'api' 且加载 assets/siyue-client.js。
-  // 开启后 localStorage 仍然照写（mirror），只是每次写入会同步到服务端，
-  // 换设备/清缓存后数据还在；后端不可用时自动退回本地，页面不会卡住。
-  const remote = () => (win.SiyueBackend === 'api' ? win.SiyueApi : null);
+  // 统一后端接入。默认开启，但只在「有登录凭证」时才真的走服务端：
+  // 诊断站与打印站/小程序同源，浏览器里已经有 siyue_web_token 就直接复用，
+  // 没有（未登录、或只用了诊断站自己的账号）就退回本地，页面行为与以前一致。
+  // 关闭方式：在 address 上带 ?backend=local，或写 localStorage 的 siyue_backend=local。
+  const forced = (() => {
+    // 不用 URLSearchParams：老浏览器与测试沙箱里都可能没有，正则一样准且不会静默失败
+    const match = /[?&]backend=(api|local)(?:&|$)/.exec(String((win.location && win.location.search) || ''));
+    if (match) return match[1] === 'api';
+    try { return win.localStorage.getItem('siyue_backend') !== 'local'; } catch { return true; }
+  })();
+  const remote = () => {
+    if (!forced) return null;
+    if (win.SiyueBackend && win.SiyueBackend !== 'api') return null;
+    const api = win.SiyueApi;
+    if (!api) return null;
+    if (typeof api.hasToken === 'function' && !api.hasToken()) return null;
+    return api;
+  };
   const remoteNs = (name) => 'diagnostics:' + key + (name === 'sessionStorage' ? ':session' : '');
 
   function storage(name) {

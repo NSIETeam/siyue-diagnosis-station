@@ -53,6 +53,12 @@ jobs:
       - name: 正式平台身份隔离
         run: node tests/test_platform.js
 
+      - name: 统一后端开关闸门
+        run: node tests/test_backend_gate.js
+
+      - name: 统一后端客户端水合
+        run: node tests/test_client.js
+
       - name: Report evidence and observations
         run: node tests/test_report_dimensions.js
 

@@ -77,6 +77,7 @@
     const dirty = new Set();
     let flushing = null;
     let offline = false;
+    let hydrated = false;
 
     const fullKey = (k) => options.prefix + k;
     const plainKey = (k) => options.prefix && k.startsWith(options.prefix)
@@ -88,10 +89,12 @@
         // 列表只带元信息（字节数、rev），正文要逐条取；键的数量级是几十个，并行拉即可
         const keys = (list || []).map((item) => item.key);
         await Promise.all(keys.map(async (key) => {
+          const k = options.prefix + key;
           try {
             const doc = await api.get('/documents/' + encodeURIComponent(namespace) + '/' + encodeURIComponent(key));
-            cache.set(options.prefix + key, JSON.stringify(doc.payload));
-            revs.set(options.prefix + key, doc.rev);
+            // 水合期间用户已经改过的键不要被服务端旧值盖回去；rev 仍要记下，回写才不会 409
+            if (!dirty.has(k)) cache.set(k, JSON.stringify(doc.payload));
+            revs.set(k, doc.rev);
           } catch (err) {
             if (err.status !== 404) throw err;
           }
@@ -100,6 +103,10 @@
         // 后端不可用就退回 localStorage：页面还能用，只是不跨设备
         offline = true;
         win.dispatchEvent(new CustomEvent('siyue:offline', { detail: err }));
+      } finally {
+        // 只有水合完才允许回写：否则 rev 还没有，PUT 会拿空 rev 直接盖掉服务端那份
+        hydrated = true;
+        if (!offline && dirty.size) scheduleFlush();
       }
     })();
 
@@ -171,14 +178,14 @@
         cache.set(k, String(value));
         mirrorWrite(k, String(value));
         dirty.add(k);
-        if (!offline) scheduleFlush();
+        if (hydrated && !offline) scheduleFlush();
       },
       removeItem(key) {
         const k = fullKey(key);
         cache.delete(k);
         mirrorWrite(k, null);
         dirty.add(k);
-        if (!offline) scheduleFlush();
+        if (hydrated && !offline) scheduleFlush();
       },
       keys() { return Array.from(cache.keys()); },
       flush() { return flushing || Promise.resolve(); },
@@ -226,6 +233,9 @@
 
   win.SiyueApi = Object.assign(api, {
     config: cfg,
+    // 有没有凭证：页面据此决定是否真的走后端。
+    // 没登录却硬发请求只会整站 401，页面还会被错误兜底逻辑来回切，不如干脆退回本地模式。
+    hasToken: () => !!token(),
     localStorage: localStorageLike,
     uploadLocal,
     // 类型化资源直接用：await SiyueApi.profiles.list({q:'王'})
