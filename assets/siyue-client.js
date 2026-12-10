@@ -21,7 +21,7 @@
   'use strict';
 
   const cfg = Object.assign({
-    base: '/api/v1',
+    base: '/api',
     token: null,
     onConflict: null,
   }, win.SIYUE_API || {});

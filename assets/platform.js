@@ -22,7 +22,7 @@
   } catch { /* Storage may be disabled. Keep the current tab functional. */ }
 
   // 统一后端接入。服务端在本页注入 <meta name="siyue-backend" content="api">，
-  // 说明这次请求已经过打印站会话校验，浏览器可以直连 /api/v1（凭 cookie 鉴权）。
+  // 说明这次请求已经过打印站会话校验，浏览器可以直连 /api（凭 cookie 鉴权）。
   // 没有这个标记（开发预览、旧版本页面）就只写本地，行为与以前一致。
   // 关闭方式：地址带 ?backend=local，或写 localStorage 的 siyue_backend=local。
   const enabled = (() => {

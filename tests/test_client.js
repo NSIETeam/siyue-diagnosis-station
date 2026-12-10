@@ -30,10 +30,10 @@ function storage(init) {
     dispatchEvent() {},
     setTimeout,
     clearTimeout,
-    SIYUE_API: { base: '/api/v1' },
+    SIYUE_API: { base: '/api' },
     async fetch(url, init) {
       const method = (init && init.method) || 'GET';
-      const path = String(url).replace('/api/v1', '');
+      const path = String(url).replace('/api', '');
       assert.equal((init && init.headers && init.headers.Authorization) || '', 'Bearer tok-1',
         '有 token 时必须带 Authorization');
       if (method === 'GET' && path.startsWith('/documents?')) {
