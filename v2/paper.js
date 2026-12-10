@@ -245,6 +245,55 @@
     return chain;
   }
 
+  /* ---------- AI 预读作答（可选） ----------
+     只做一件事：把上传的作答页读成逐题草稿（题号/题型/判定/错因/待核对标记）。
+     判分标准、知识点、掌握度都不交给模型：模型读不准比老师没看见更危险。 */
+  function aiPreChecked() {
+    var c = $('#ai-pre');
+    return !!(c && c.checked);
+  }
+
+  function mergeAiItems(rows) {
+    rows.forEach(function (r) {
+      if (!r || !r.n) return;
+      var hit = state.items.filter(function (i) { return i.n === r.n; })[0];
+      if (!hit) { hit = blankItem(r.n); state.items.push(hit); }
+      if (r.type) hit.type = r.type;
+      if (r.verdict) hit.verdict = r.verdict;
+      if (r.reason) hit.reason = r.reason;
+      hit.ai = true;
+      hit.aiNote = r.note || ('AI 预读，置信度 ' + Math.round((r.confidence || 0) * 100) + '%');
+      if (hit.verdict === 'wrong') hit.got = 0;
+    });
+    state.items.sort(function (a, b) { return a.n - b.n; });
+  }
+
+  function recognizeAll() {
+    var pages = state.pages.student.length;
+    var rows = [];
+    var chain = Promise.resolve();
+    for (var i = 1; i <= pages; i++) {
+      (function (page) {
+        chain = chain.then(function () {
+          setStatus($('#status'), 'AI 正在读第 ' + page + ' / ' + pages + ' 页…');
+          return api('recognize?id=' + state.sessionId + '&role=student&page=' + page,
+            { method: 'POST', credentials: 'same-origin' }).then(function (res) {
+            Array.prototype.push.apply(rows, (res && res.items) || []);
+          });
+        });
+      })(i);
+    }
+    return chain.then(function () {
+      mergeAiItems(rows);
+      var pending = rows.filter(function (r) { return r.note; }).length;
+      setStatus($('#status'), 'AI 预读 ' + rows.length + ' 题'
+        + (pending ? '，其中 ' + pending + ' 题标了待核对（题号后的 AI 标记）' : '')
+        + '。请逐题确认后再保存。');
+    }).catch(function (err) {
+      setStatus($('#status'), 'AI 预读没成功（' + (err.message || err) + '），可以照常手工录入。', true);
+    });
+  }
+
   /* ---------- 核对 ---------- */
   function enterReview() {
     var missing = [];
@@ -259,6 +308,10 @@
     startSession().then(function (data) {
       state.sessionId = data.id;
       return uploadPages($('#status'));
+    }).then(function () {
+      if (!aiPreChecked()) return null;
+      setStatus($('#status'), '三份已上传，AI 正在预读作答…');
+      return recognizeAll();
     }).then(function () {
       setStatus($('#status'), '三份已上传，开始核对。');
       $('#pane-compose').hidden = true;
@@ -326,6 +379,11 @@
       /* 第一行：题号 · 题型 · 满分 · 判定 · 得分 · 删除 */
       var head = el('div', 'item-head');
       head.appendChild(el('div', 'no', item.n));
+      if (item.ai) {
+        var ai = el('span', 'ai-badge', 'AI');
+        ai.title = item.aiNote || 'AI 预读，需要人工核对';
+        head.appendChild(ai);
+      }
 
       var type = el('select', 'i-type');
       ['选择', '填空', '解答', '其他'].forEach(function (t) {
