@@ -125,11 +125,25 @@ def session(env):
     finally:
         conn.close()
 
-def result(start, code, body=b"", mime="text/plain; charset=utf-8", headers=(), head=False):
+NO_STORE = "private, no-store"
+
+def cache_for(rel):
+    """静态资源才是唯一能长缓存的东西：文件名带版本号，内容不会变。
+
+    HTML 每页都按登录人注入（inject），JSON 都是实时数据，一律 no-store；
+    自家脚本改一次就变，给 5 分钟；vendor 目录带版本号，给 7 天。
+    """
+    if rel.startswith("assets/vendor/"):
+        return "private, max-age=604800"
+    if rel.startswith(("assets/", "v2/")) and not rel.endswith((".html", "/")):
+        return "private, max-age=300"
+    return NO_STORE
+
+def result(start, code, body=b"", mime="text/plain; charset=utf-8", headers=(), head=False, cache=NO_STORE):
     if isinstance(body,str):
         body = body.encode()
     start(f"{code} {HTTPStatus(code).phrase}", [("Content-Type",mime),("Content-Length",str(len(body))),
-          ("Cache-Control","private, no-store"),("X-Content-Type-Options","nosniff"),("X-Robots-Tag","noindex, nofollow"),
+          ("Cache-Control",cache),("X-Content-Type-Options","nosniff"),("X-Robots-Tag","noindex, nofollow"),
           ("Referrer-Policy","same-origin"), *headers])
     return [] if head else [body]
 
@@ -957,8 +971,8 @@ def model_api(env, action, actor, method, head, reply):
 def application(env, start):
     path, method = env["PATH_INFO"], env["REQUEST_METHOD"]
     head = method=="HEAD"
-    def reply(status,body=b"",mime="text/plain; charset=utf-8",headers=()):
-        return result(start,status,body,mime,headers,head)
+    def reply(status,body=b"",mime="text/plain; charset=utf-8",headers=(),cache=NO_STORE):
+        return result(start,status,body,mime,headers,head,cache)
     if not path.startswith(BASE):
         return reply(404)
     rel = path[len(BASE):]
@@ -1047,7 +1061,8 @@ def application(env, start):
         return reply(200,page,"text/html; charset=utf-8",[("Content-Security-Policy",POLICY)])
     if rel=="manual.pdf" and method=="GET":
         record(actor,str(uuid.uuid4()),"manual")
-    return reply(200,target.read_bytes(),mimetypes.guess_type(target.name)[0] or "application/octet-stream")
+    return reply(200,target.read_bytes(),mimetypes.guess_type(target.name)[0] or "application/octet-stream",
+                 cache=cache_for(rel))
 
 if __name__ == "__main__":
     from waitress import serve
