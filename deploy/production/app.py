@@ -8,6 +8,7 @@ import re
 import secrets
 import shutil
 import sqlite3
+import sys
 import threading
 import uuid
 from contextlib import closing
@@ -179,10 +180,57 @@ def paper_api(env, action, actor, method, head, reply):
     query = parse_qs(env.get("QUERY_STRING", "")[:2048])
     def one(name, default=""):
         return str((query.get(name) or [default])[0])[:120]
-    if action in ("start", "page", "save", "delete", "share", "unshare", "report") and method != "POST":
+    if action in ("start", "page", "save", "delete", "share", "unshare", "report", "recognize") and method != "POST":
         return reply(405)
     if action in ("list", "get", "file") and method not in ("GET", "HEAD"):
         return reply(405)
+
+    if action == "recognize":
+        # 只做「把这一页卷面读成逐题草稿」。不判分、不算掌握度、不写报告。
+        if env.get("HTTP_SEC_FETCH_SITE") not in (None, "same-origin"):
+            return reply(403)
+        pid = one("id")
+        role = one("role") or "student"
+        if role not in PAPER_ROLES:
+            return reply(400, "角色不正确")
+        try:
+            page = int(one("page") or "1")
+        except ValueError:
+            return reply(400, "页码不正确")
+        with closing(database()) as conn:
+            if not paper_owned(actor, pid, conn):
+                return reply(404)
+        folder = paper_dir(actor, pid)
+        target = None
+        for ext in ("jpg", "png"):
+            path = folder / f"{role}-{page}.{ext}"
+            if path.is_file():
+                target = path
+                break
+        if target is None:
+            return reply(404, "这一页还没上传")
+        if target.stat().st_size > PAPER_MAX_PAGE:
+            return reply(413, "这一页太大，先压缩再识别")
+        gw = llm_gateway()
+        if gw is None:
+            return reply(503, json.dumps({"error": "model_unavailable", "detail": _LLM["err"]},
+                                         ensure_ascii=False), "application/json; charset=utf-8")
+        import mimo_gateway as _mg
+        import mimo_paper as _mp
+        try:
+            out = _mp.recognize(gw, actor["key"], [str(target)], page_hint=str(page))
+        except _mg.LimitExceeded as exc:
+            return reply(429, json.dumps({"error": "limited", "code": exc.code, "message": exc.message,
+                                          "retryAfter": exc.retry_after}, ensure_ascii=False),
+                         "application/json; charset=utf-8")
+        except Exception as exc:  # noqa: BLE001
+            return reply(502, json.dumps({"error": "upstream", "message": str(exc)[:160]},
+                                         ensure_ascii=False), "application/json; charset=utf-8")
+        items = [recognize_item(r) for r in out.get("items") or []]
+        return reply(200, json.dumps({"page": page, "role": role, "items": items,
+                                      "pageNote": out.get("page_note"), "model": out.get("model"),
+                                      "cost": out.get("cost"), "latencyMs": out.get("latencyMs")},
+                                     ensure_ascii=False), "application/json; charset=utf-8")
 
     if action == "start":
         if env.get("HTTP_SEC_FETCH_SITE") not in (None, "same-origin"):
@@ -644,7 +692,80 @@ a{background:#151515;color:white}#status{min-height:1.7rem}</style></head><body>
 <p>使用校区错题打印账号。在新标签页完成登录，回到本页即可继续。</p><nav><a href="/miniapp/workbench/" target="_blank" rel="noopener">登录工作台账号</a>
 <button id="enter" type="button">已登录，进入诊断</button></nav><p role="status" id="status"></p></main><script src="/diagnostics/login.js"></script></body></html>"""
 
-# ---------------------------------------------------------------- 模型配置
+# ---------------------------------------------------------------- 试卷识别（唯一用模型的环节）
+# 边界：模型只把「上传的卷面」读成结构化数据；判分规则、掌握度、报告排版全在本地。
+# 限制：任务白名单、每用户每日次数/费用、每分钟频控、并发、连错熔断、急停开关，
+#       全部在 mimo_gateway 里；这里只做「读哪几页、传给谁、怎么映射成逐题明细」。
+# 适配模块位置：先看环境变量，再按「部署布局 → 仓库布局」依次找，找到即用。
+# 线上是 current/{web,mimo}；本地开发 DIAG_WEB 指向仓库根，模块在 <repo>/mimo。
+_MIMO_CANDIDATES = [
+    os.environ.get("SIYUE_MIMO_SRC") or "",
+    ROOT.parent / "mimo",
+    ROOT / "mimo",
+    Path(__file__).resolve().parent / "mimo",
+]
+MIMO_SRC = next((Path(c).resolve() for c in _MIMO_CANDIDATES
+                 if c and Path(c).is_dir() and (Path(c) / "mimo_gateway.py").is_file()), None)
+if MIMO_SRC and str(MIMO_SRC) not in sys.path:
+    sys.path.insert(0, str(MIMO_SRC))
+LLM_RECOGNIZE_PAGES = 3          # 一次最多喂 3 页，超出的由前端分页调用
+_LLM = {"gw": None, "err": "", "sig": None}
+
+
+def llm_gateway():
+    """按当前模型配置构造网关；配置改了（地址/模型/密钥）就重建。"""
+    try:
+        import mimo_client
+        import mimo_gateway
+        import mimo_paper
+    except Exception as exc:  # 缺模块 → 功能不可用，但站点照常跑
+        _LLM["err"] = str(exc)[:160]
+        return None
+    cfg = model_read()
+    key = str(cfg.get("apiKey") or "")
+    if not key:
+        _LLM["err"] = "还没配置模型密钥"
+        return None
+    sig = (str(cfg.get("baseUrl") or ""), str(cfg.get("model") or ""), hashlib.sha256(key.encode()).hexdigest()[:12])
+    if _LLM["gw"] is not None and _LLM["sig"] == sig:
+        return _LLM["gw"]
+    try:
+        client = mimo_client.Client(api_key=key, base_url=str(cfg.get("baseUrl") or ""),
+                                   model=str(cfg.get("model") or "mimo-v2.6-flash"),
+                                   timeout=float(cfg.get("timeout") or 90), thinking="disabled")
+        _LLM["gw"] = mimo_gateway.Gateway(
+            db_path=str(MODEL.parent / "llm-usage.db"),
+            client_factory=lambda: client,
+            tasks={"paper_recognize": mimo_paper.build_task()})
+        _LLM["sig"] = sig
+        _LLM["err"] = ""
+        return _LLM["gw"]
+    except Exception as exc:
+        _LLM["err"] = str(exc)[:160]
+        return None
+
+
+REASON_MAP = {"concept": "概念不清", "calc": "计算失误", "read": "审题偏差",
+              "method": "步骤缺失", "express": "书写不规范"}
+TYPE_MAP = {"choice": "选择", "fill": "填空", "answer": "解答"}
+
+
+def recognize_item(row):
+    """模型输出 → 逐题明细字段（与 v2/paper.js 的 blankItem 对齐）。"""
+    verdict = str(row.get("verdict") or "unknown")
+    reason = REASON_MAP.get(str(row.get("cause") or ""), "")
+    note = []
+    if verdict in ("blank", "unknown"):
+        note.append("未作答" if verdict == "blank" else "卷面未能辨认")
+    if row.get("need_human"):
+        note.append("待人工核对")
+    if row.get("student_answer"):
+        note.append("作答：" + str(row["student_answer"])[:60])
+    return {"n": row.get("n"), "verdict": "wrong" if verdict in ("blank", "unknown") else verdict,
+            "type": TYPE_MAP.get(str(row.get("type") or ""), ""), "reason": reason,
+            "note": "；".join(note), "confidence": row.get("confidence")}
+
+
 MODEL_LOCK = threading.Lock()
 MODEL_NETLOC_RE = re.compile(r"^([A-Za-z0-9.\-]+)(:\d{2,5})?$")
 
@@ -723,12 +844,14 @@ def model_probe(cfg):
         return {"ok": False, "error": "还没填模型名"}
     parts = urlsplit(url)
     try:
-        timeout = min(20, max(5, int(cfg.get("timeout") or 30)))
+        timeout = min(60, max(5, int(cfg.get("timeout") or 30)))
     except (TypeError, ValueError):
         timeout = 20
     payload = json.dumps({"model": str(cfg.get("model")),
                           "messages": [{"role": "user", "content": "ping"}],
-                          "max_tokens": 8, "temperature": 0, "stream": False}).encode()
+                          # MiMo 只认 max_completion_tokens；开思考时小预算会被推理吃光、content 为空
+                          "max_completion_tokens": 64, "temperature": 0,
+                          "thinking": {"type": "disabled"}, "stream": False}).encode()
     conn = None
     status = 0
     raw = b""
@@ -807,8 +930,9 @@ def model_api(env, action, actor, method, head, reply):
             return fallback
         return min(high, max(low, num))
 
-    cfg["temperature"] = round(number(body.get("temperature"), 0, 2, saved.get("temperature", 0.3)), 2)
-    cfg["maxTokens"] = int(number(body.get("maxTokens"), 1, 32000, saved.get("maxTokens", 1200)))
+    # MiMo temperature 上限 1.5（OpenAI 是 2.0），超了直接 400
+    cfg["temperature"] = round(number(body.get("temperature"), 0, 1.5, saved.get("temperature", 0.3)), 2)
+    cfg["maxTokens"] = int(number(body.get("maxTokens"), 1, 131072, saved.get("maxTokens", 1200)))
     cfg["timeout"] = int(number(body.get("timeout"), 5, 120, saved.get("timeout", 30)))
 
     if action == "test":

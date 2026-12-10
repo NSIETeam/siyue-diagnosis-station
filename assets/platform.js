@@ -21,11 +21,35 @@
     if (Array.isArray(saved)) queue = saved.filter(item => item && allowed.has(item.event));
   } catch { /* Storage may be disabled. Keep the current tab functional. */ }
 
+  // 统一后端接入（可选）。默认关闭，线上行为与之前完全一致。
+  // 打开方式：页面里先设 window.SiyueBackend = 'api' 且加载 assets/siyue-client.js。
+  // 开启后 localStorage 仍然照写（mirror），只是每次写入会同步到服务端，
+  // 换设备/清缓存后数据还在；后端不可用时自动退回本地，页面不会卡住。
+  const remote = () => (win.SiyueBackend === 'api' ? win.SiyueApi : null);
+  const remoteNs = (name) => 'diagnostics:' + key + (name === 'sessionStorage' ? ':session' : '');
+
   function storage(name) {
-    return {
+    const local = {
       getItem(k) { return expired ? null : win[name].getItem(prefix + k); },
       setItem(k, value) { if (!valid) throw Error('请重新验证登录状态'); win[name].setItem(prefix + k, value); },
       removeItem(k) { if (!valid) throw Error('请重新验证登录状态'); win[name].removeItem(prefix + k); }
+    };
+    const api = remote();
+    if (!api || name !== 'localStorage') return local;
+    const mirror = api.localStorage(remoteNs(name), { prefix, mirror: true });
+    // 第一次开启时把浏览器里已有的数据推上去，只推一次，失败不影响使用
+    const doneKey = prefix + 'backend-migrated.v1';
+    (async () => {
+      try {
+        if (win.localStorage.getItem(doneKey)) return;
+        const res = await api.uploadLocal(remoteNs(name), { prefix });
+        win.localStorage.setItem(doneKey, JSON.stringify({ at: Date.now(), ...res }));
+      } catch { /* 下次访问再试 */ }
+    })();
+    return {
+      getItem(k) { return expired ? null : (mirror.getItem(k) ?? local.getItem(k)); },
+      setItem(k, value) { if (!valid) throw Error('请重新验证登录状态'); mirror.setItem(k, value); },
+      removeItem(k) { if (!valid) throw Error('请重新验证登录状态'); mirror.removeItem(k); }
     };
   }
   win.SiyueStorage = storage('localStorage');
