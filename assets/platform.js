@@ -21,23 +21,26 @@
     if (Array.isArray(saved)) queue = saved.filter(item => item && allowed.has(item.event));
   } catch { /* Storage may be disabled. Keep the current tab functional. */ }
 
-  // 统一后端接入。默认开启，但只在「有登录凭证」时才真的走服务端：
-  // 诊断站与打印站/小程序同源，浏览器里已经有 siyue_web_token 就直接复用，
-  // 没有（未登录、或只用了诊断站自己的账号）就退回本地，页面行为与以前一致。
-  // 关闭方式：在 address 上带 ?backend=local，或写 localStorage 的 siyue_backend=local。
-  const forced = (() => {
+  // 统一后端接入。服务端在本页注入 <meta name="siyue-backend" content="api">，
+  // 说明这次请求已经过打印站会话校验，浏览器可以直连 /api/v1（凭 cookie 鉴权）。
+  // 没有这个标记（开发预览、旧版本页面）就只写本地，行为与以前一致。
+  // 关闭方式：地址带 ?backend=local，或写 localStorage 的 siyue_backend=local。
+  const enabled = (() => {
     // 不用 URLSearchParams：老浏览器与测试沙箱里都可能没有，正则一样准且不会静默失败
     const match = /[?&]backend=(api|local)(?:&|$)/.exec(String((win.location && win.location.search) || ''));
     if (match) return match[1] === 'api';
-    try { return win.localStorage.getItem('siyue_backend') !== 'local'; } catch { return true; }
+    // 人为关闭优先于服务端标记：排障时要能一句话把线上切回纯本地
+    try { if (win.localStorage.getItem('siyue_backend') === 'local') return false; } catch { /* 隐私模式 */ }
+    const meta = doc.querySelector('meta[name="siyue-backend"]');
+    if (meta && meta.content === 'api') return true;
+    return true;   // 兜底也开：没有 cookie 时后端 401，客户端会自己退回本地
   })();
+  // 凭据不由页面持有：打印站会话在 HttpOnly cookie 里，由 nginx 换成 Bearer。
+  // 后端返回 401 时客户端会自己置 offline 并退回本地，页面不会卡住。
   const remote = () => {
-    if (!forced) return null;
+    if (!enabled) return null;
     if (win.SiyueBackend && win.SiyueBackend !== 'api') return null;
-    const api = win.SiyueApi;
-    if (!api) return null;
-    if (typeof api.hasToken === 'function' && !api.hasToken()) return null;
-    return api;
+    return win.SiyueApi || null;
   };
   const remoteNs = (name) => 'diagnostics:' + key + (name === 'sessionStorage' ? ':session' : '');
 

@@ -35,7 +35,9 @@ function load(opts) {
   };
   const doc = {
     hidden: false,
-    querySelector: () => ({ content: 'A' }),
+    querySelector: (sel) => (String(sel).includes('siyue-backend')
+      ? (o.meta ? { content: 'api' } : null)
+      : { content: 'A' }),
     documentElement: { setAttribute() {}, removeAttribute() {} },
     addEventListener() {},
   };
@@ -59,33 +61,33 @@ function load(opts) {
 }
 
 (async () => {
-  // 1 没凭证：即使加载了客户端，也只写本地
-  const noToken = load({ token: false });
-  await noToken.win.SiyuePlatformReady;
-  noToken.win.SiyueStorage.setItem('student', '{"n":1}');
-  assert.equal(noToken.mirrorSets.length, 0, '没凭证不该发服务端写');
-  assert.equal(noToken.local.getItem('diagnostics:A:student'), '{"n":1}');
-
-  // 2 有凭证：写服务端（mirror 同时写本地兜底由客户端负责）
-  const withToken = load({ token: true });
-  await withToken.win.SiyuePlatformReady;
-  withToken.win.SiyueStorage.setItem('student', '{"n":2}');
+  // 1 服务端标记 siyue-backend=api：直连后端，写服务端
+  const on = load({ meta: true, token: true });
+  await on.win.SiyuePlatformReady;
+  on.win.SiyueStorage.setItem('student', '{"n":2}');
   // 客户端自己负责补前缀，平台层传的是不带前缀的 key
-  assert.deepEqual(withToken.mirrorSets, [['student', '{"n":2}']]);
-  assert.equal(withToken.uploaded(), 1, '首次开启应尝试把本地数据推上去一次');
+  assert.deepEqual(on.mirrorSets, [['student', '{"n":2}']]);
+  assert.equal(on.uploaded(), 1, '首次开启应尝试把本地数据推上去一次');
 
-  // 3 ?backend=local 强制本地，即使有凭证
-  const forcedLocal = load({ token: true, search: '?backend=local' });
+  // 2 localStorage 里明确关掉：只写本地（给排障留的后门）
+  const optOut = load({ meta: true, token: true, local: { siyue_backend: 'local' } });
+  await optOut.win.SiyuePlatformReady;
+  optOut.win.SiyueStorage.setItem('student', '{"n":1}');
+  assert.equal(optOut.mirrorSets.length, 0, 'siyue_backend=local 时不该发服务端写');
+  assert.equal(optOut.local.getItem('diagnostics:A:student'), '{"n":1}');
+
+  // 3 ?backend=local 强制本地，即使服务端说可以
+  const forcedLocal = load({ meta: true, token: true, search: '?backend=local' });
   await forcedLocal.win.SiyuePlatformReady;
   forcedLocal.win.SiyueStorage.setItem('student', '{"n":3}');
   assert.equal(forcedLocal.mirrorSets.length, 0);
   assert.equal(forcedLocal.local.getItem('diagnostics:A:student'), '{"n":3}');
 
   // 4 客户端压根没加载时不能抛错
-  const noClient = load({ token: true, client: false });
+  const noClient = load({ meta: true, token: true, client: false });
   await noClient.win.SiyuePlatformReady;
   noClient.win.SiyueStorage.setItem('student', '{"n":4}');
   assert.equal(noClient.local.getItem('diagnostics:A:student'), '{"n":4}');
 
-  console.log('Backend gate (token / forced local / no client) passed');
+  console.log('Backend gate (server meta / opt-out / forced local / no client) passed');
 })().catch((err) => { console.error(err); process.exitCode = 1; });

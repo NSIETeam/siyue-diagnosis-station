@@ -619,6 +619,8 @@ def inject(page, actor):
     """
     tag = '<meta name="siyue-diagnostics-user" content="'+actor["key"]+'">'
     if not DEV:
+        # 这一页已经过打印站会话校验，前端可以直连统一后端（凭 cookie 鉴权）
+        tag += '<meta name="siyue-backend" content="api">'
         tag += '<style>html[data-diagnostics-pending] body{visibility:hidden!important}html[data-diagnostics-pending]::after{content:"正在验证工作台登录信息…";position:fixed;top:45%;left:0;right:0;text-align:center}</style>'
         tag += '<script src="/diagnostics/assets/siyue-client.js"></script>'
         tag += '<script src="/diagnostics/assets/platform.js"></script>'
