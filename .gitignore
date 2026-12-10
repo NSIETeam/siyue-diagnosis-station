@@ -21,6 +21,8 @@ __sample.pdf
 # 校区内部教务手册（不入公开仓库）
 docs/校区教务/
 
-# ---- MiMo 接入（模块副本 + 本地密钥，不进版本库）----
-mimo/
+# ---- MiMo 接入 ----
+# mimo/ 是生产依赖（app.py 直接 import），必须进版本库，否则新克隆跑不起来。
+# 本地密钥在 deploy/local/，那部分绝不入库。
+mimo/__pycache__/
 deploy/local/
