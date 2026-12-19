@@ -30,6 +30,7 @@ import re
 import signal
 import statistics
 import sys
+import tempfile
 from collections import Counter
 from fractions import Fraction
 
@@ -390,6 +391,10 @@ def main():
         report["second_pass"].setdefault("second_pass_mismatch", [])
     out = args.report or (None if args.file else REPORT_PATH)
     if out:
+        # CI 使用 Unix 的 /tmp；Windows 本地跑同一 npm test 时映射到系统临时目录。
+        if os.name == "nt" and out.replace("\\", "/").startswith("/tmp/"):
+            out = os.path.join(tempfile.gettempdir(), out.replace("\\", "/")[5:])
+        os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
         with open(out, "w", encoding="utf-8") as f:
             json.dump(report, f, ensure_ascii=False, indent=2)
             f.write("\n")

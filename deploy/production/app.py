@@ -11,6 +11,7 @@ import sqlite3
 import sys
 import threading
 import uuid
+import weakref
 from contextlib import closing
 from datetime import datetime, timezone, timedelta
 from http import HTTPStatus
@@ -41,6 +42,9 @@ ANNOT_TAGS = ("copy", "layout", "interact", "data", "bug")
 ANNOT_TAG_NAME = dict(copy="文案", layout="布局", interact="交互", data="数据", bug="问题")
 ANNOT_PAGE_RE = re.compile(r"^[A-Za-z0-9_./-]{1,120}$")
 ANNOT_LOCK = threading.Lock()
+# 同一份诊断同时被打开多次时只生成一次，避免重复调用模型。弱引用不会累积空锁。
+_PRACTICE_LOCKS = weakref.WeakValueDictionary()
+_PRACTICE_LOCKS_GUARD = threading.Lock()
 DEV = os.environ.get("DIAG_DEV") == "1"
 EVENTS = dict(bank_searched="查找联合题库", report_observation_saved="保存报告观察", practice_printed="打印诊断练习题单", practice_recommended="生成个性化推题", school_paper_updated="更新校卷样本", diagnostic_started="开始诊断", diagnostic_paused="暂存诊断", diagnostic_resumed="继续诊断",
               diagnostic_completed="完成诊断", diagnostic_abandoned="结束未完成诊断",
@@ -1027,6 +1031,16 @@ def model_chat(cfg, messages, max_tokens=2000):
     return text
 
 
+def practice_lock(actor_id, pid):
+    key = (actor_id, pid)
+    with _PRACTICE_LOCKS_GUARD:
+        lock = _PRACTICE_LOCKS.get(key)
+        if lock is None:
+            lock = threading.Lock()
+            _PRACTICE_LOCKS[key] = lock
+        return lock
+
+
 def practice_cache_get(pid, stamp):
     with closing(database()) as conn:
         row = conn.execute("SELECT payload FROM practice WHERE paper_id=? AND stamp=?", (pid, stamp)).fetchone()
@@ -1070,6 +1084,12 @@ def practice_api(env, actor, method, head, reply):
     def bad(message):
         return reply(400, json.dumps({"error": message}, ensure_ascii=False), "application/json; charset=utf-8")
 
+    if body.keys() - {"id", "refresh"}:
+        return bad("请求参数不正确")
+    if "refresh" in body and type(body["refresh"]) is not bool:
+        return bad("refresh 必须是布尔值")
+    if not isinstance(body.get("id"), str):
+        return bad("诊断记录编号必须是字符串")
     pid = paper_text(body.get("id"), 40)
     if not pid:
         return bad("缺少诊断记录编号")
@@ -1090,29 +1110,35 @@ def practice_api(env, actor, method, head, reply):
         if cached is not None:
             return reply(200, json.dumps(cached, ensure_ascii=False), "application/json; charset=utf-8")
 
-    cfg = model_read()
+    # 先查缓存只是快速路径；拿到同记录锁后再查一次，6 个并发打开也只生成一次。
+    with practice_lock(actor["id"], pid):
+        if not refresh:
+            cached = practice_cache_get(pid, stamp)
+            if cached is not None:
+                return reply(200, json.dumps(cached, ensure_ascii=False), "application/json; charset=utf-8")
+        cfg = model_read()
 
-    def chat(messages, max_tokens=2000):
-        return model_chat(cfg, messages, max_tokens)
+        def chat(messages, max_tokens=2000):
+            return model_chat(cfg, messages, max_tokens)
 
-    try:
-        result = practice.recommend(rec, ROOT, chat=chat)
-    except Exception as exc:  # 题库文件缺失等基础设施错误
-        return reply(502, json.dumps({"error": "推题生成失败", "detail": str(exc)[:200]},
-                                     ensure_ascii=False), "application/json; charset=utf-8")
-    result["record"] = {
-        "id": pid, "student": str(rec.get("student_name") or ""), "title": str(rec.get("title") or ""),
-        "subject": str(rec.get("subject") or ""), "created_at": str(rec.get("created_at") or ""),
-    }
-    try:
-        practice_cache_put(pid, stamp, result)
-    except sqlite3.Error:
-        pass  # 缓存写不进去不影响这次返回
-    try:
-        record(actor, str(uuid.uuid4()), "practice_recommended", rec.get("subject") or "")
-    except Exception:
-        pass
-    return reply(200, json.dumps(result, ensure_ascii=False), "application/json; charset=utf-8")
+        try:
+            result = practice.recommend(rec, ROOT, chat=chat)
+        except Exception as exc:  # 题库文件缺失等基础设施错误
+            return reply(502, json.dumps({"error": "推题生成失败", "detail": str(exc)[:200]},
+                                         ensure_ascii=False), "application/json; charset=utf-8")
+        result["record"] = {
+            "id": pid, "student": str(rec.get("student_name") or ""), "title": str(rec.get("title") or ""),
+            "subject": str(rec.get("subject") or ""), "created_at": str(rec.get("created_at") or ""),
+        }
+        try:
+            practice_cache_put(pid, stamp, result)
+        except sqlite3.Error:
+            pass  # 缓存写不进去不影响这次返回
+        try:
+            record(actor, str(uuid.uuid4()), "practice_recommended", rec.get("subject") or "")
+        except Exception:
+            pass
+        return reply(200, json.dumps(result, ensure_ascii=False), "application/json; charset=utf-8")
 
 
 def application(env, start):

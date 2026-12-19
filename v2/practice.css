@@ -7,7 +7,7 @@
 }
 .prac{max-width:960px;margin:0 auto;padding:22px 0 72px;color:var(--ink);
   font:14.5px/1.7 "PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif}
-.prac *{box-sizing:border-box}
+.prac *{box-sizing:border-box;min-width:0;overflow-wrap:anywhere}
 
 .prac-shell{max-width:1350px;margin:0 auto;padding:22px var(--campus-gutter,24px) 60px}
 

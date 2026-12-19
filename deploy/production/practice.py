@@ -12,6 +12,7 @@
 带上 note 让页面提示，而不是让接口直接 500。
 """
 import json
+import math
 import re
 import threading
 
@@ -36,7 +37,13 @@ def _num(value):
         out = float(value)
     except (TypeError, ValueError):
         return None
-    return out if out == out else None
+    return out if math.isfinite(out) else None
+
+
+def _no_key(value):
+    """题号按自然顺序排：2 在 10 前，带小题的 12.2 也能排。"""
+    return tuple((0, int(part)) if part.isdigit() else (1, part)
+                 for part in re.split(r"(\d+)", str(value or "")) if part)
 
 
 def _text(value, limit=400):
@@ -117,6 +124,7 @@ def lost_items(record, limit=MAX_ITEMS):
         if got is None:
             verdict = str(v.get("verdict") or "")
             got = full if verdict == "right" else full / 2 if verdict == "half" else 0.0
+        got = min(full, max(0.0, got))
         if got >= full:
             continue
         rows.append({
@@ -131,9 +139,9 @@ def lost_items(record, limit=MAX_ITEMS):
             "got": got,
             "lost": round(full - got, 2),
         })
-    rows.sort(key=lambda r: (-r["lost"], r["n"]))
+    rows.sort(key=lambda r: (-r["lost"], _no_key(r["n"])))
     rows = rows[:max(0, limit)]
-    rows.sort(key=lambda r: r["n"])
+    rows.sort(key=lambda r: _no_key(r["n"]))
     return rows
 
 
@@ -242,7 +250,9 @@ def ask(chat, topic, item, bank, need):
         {"role": "system", "content": SYSTEM_PROMPT},
         {"role": "user", "content": _prompt(topic, item, bank, need)},
     ]
-    text = chat(messages, 2000)
+    # 补 3 道新题时还要带完整解析，2000 tokens 很容易把 JSON 截断。
+    budget = min(4096, 2000 + max(0, need) * 700)
+    text = chat(messages, budget)
     data = parse_json(text)
     if not isinstance(data, dict):
         raise ValueError("模型返回的不是 JSON 对象")
@@ -284,24 +294,36 @@ def _ai_item(raw, item, topic_name):
     choices = raw.get("choices")
     choices = [_text(c, 300) for c in choices if _text(c, 300)] if isinstance(choices, list) else []
     kind = _type_cn(raw.get("type")) or item["type"] or ("选择" if choices else "解答")
-    if kind == "选择" and len(choices) < 2:
-        # 说是选择题却没给选项，按解答题处理
-        kind = "解答"
     steps = _string_list(raw.get("steps"), 1, 12)
+    pitfalls = _string_list(raw.get("pitfalls"), 2, 2)
     answer = _text(raw.get("answer"), 300)
-    if kind != "选择":
+    # 不给学生推格式残缺的题：选择题必须 4 个不同选项和 A–D 答案；
+    # 所有 AI 题都必须有答案、恰好 2 个具体卡点和至少 3 步解析。
+    if len(pitfalls) != 2 or len(steps) < 3:
+        return None
+    if kind == "选择":
+        if len(choices) != 4 or len(set(choices)) != 4:
+            return None
+        match = re.match(r"^([A-D])(?:$|[.、\s])", answer.strip().upper())
+        if not match:
+            return None
+        answer = match.group(1)
+    else:
         answer = _align_answer(answer, steps)
+        if not answer:
+            return None
+        choices = []
     return {
         "source": "ai",
         "id": "",
         "prompt": prompt,
-        "choices": choices if kind == "选择" else [],
+        "choices": choices,
         "answer": answer,
         "explanation": "",
         "knowledge": _text(raw.get("knowledge"), 60) or topic_name,
         "type": kind,
         "difficulty": _diff_cn(raw.get("difficulty")) or item["level"] or "中",
-        "pitfalls": _string_list(raw.get("pitfalls"), 2, 2),
+        "pitfalls": pitfalls,
         "steps": steps,
     }
 
@@ -310,56 +332,99 @@ def recommend(record, root, chat, *, per_item=PER_ITEM, max_items=MAX_ITEMS):
     """生成个性化推题与解析。
 
     chat(messages, max_tokens) -> str：由调用方提供，便于测试替身。
+    题库不足时最多补试一次；重复题、残缺选择题和缺五要素的 AI 题宁可丢弃，
+    也不为了凑够 3 道把坏题推给学生。仍不足会在 item.note 里明说。
     """
     by_topic, topics = load_bank(root)
     items = lost_items(record, max_items)
+    by_name = {}
+    for tid, value in topics.items():
+        name = _text(value.get("name"), 60)
+        if name:
+            by_name.setdefault(name, []).append(tid)
     out, notes = [], []
     for item in items:
-        topic = topics.get(item["topicId"]) or {}
+        topic_id = item["topicId"]
+        topic = topics.get(topic_id) or {}
+        # 老记录可能只有知识点名字。名字能唯一定位时才回退，避免跨年级同名误配。
+        if not topic and not by_topic.get(topic_id) and item["know"]:
+            candidates = by_name.get(item["know"], [])
+            if len(candidates) == 1:
+                topic_id = candidates[0]
+                topic = topics.get(topic_id) or {}
         tname = _text(topic.get("name") or item["know"], 60) or "未标注知识点"
         diag = topic.get("diagnostic_question") if isinstance(topic.get("diagnostic_question"), dict) else {}
-        exclude = {_text(diag.get("question"), 2000)}
-        matched = match_bank(by_topic, item["topicId"], exclude, per_item)
+        diag_prompt = _text(diag.get("question"), 2000)
+        exclude = {diag_prompt}
+        matched = match_bank(by_topic, topic_id, exclude, per_item)
         bank = [_bank_item(q, tname) for q in matched]
         need = max(0, per_item - len(bank))
 
-        payload, err = None, ""
-        try:
-            payload = ask(chat, topic, item, bank, need)
-        except Exception as exc:  # 模型不可用/超时/输出坏 → 降级而不是整个失败
-            err = _text(exc, 200)
-            notes.append({"no": item["n"], "error": err})
-
         bank_notes = {}
-        if payload and isinstance(payload.get("bank_notes"), list):
-            for row in payload["bank_notes"]:
-                if isinstance(row, dict) and row.get("id"):
-                    bank_notes[str(row["id"])] = row
+        analysis_raw = {}
+        fresh = []
+        seen = {re.sub(r"\s+", "", p) for p in [diag_prompt] + [b["prompt"] for b in bank] if p}
+        err = ""
+        # 模型少给、给了重复题或残缺题时，按剩余数量再补试一次，最多两次。
+        for _attempt in range(2 if need > 0 else 1):
+            remaining = max(0, need - len(fresh))
+            try:
+                current = ask(chat, topic, item, bank, remaining)
+            except Exception as exc:  # 模型不可用/超时/输出坏 → 降级而不是整个失败
+                err = _text(exc, 200)
+                notes.append({"no": item["n"], "error": err})
+                break
+            if not analysis_raw:
+                analysis_raw = current.get("analysis")
+            if isinstance(current.get("bank_notes"), list):
+                for row in current["bank_notes"]:
+                    if isinstance(row, dict) and row.get("id"):
+                        bank_notes[str(row["id"])] = row
+            if remaining > 0 and isinstance(current.get("new_questions"), list):
+                for raw in current["new_questions"]:
+                    q = _ai_item(raw, item, tname)
+                    if not q:
+                        continue
+                    key = re.sub(r"\s+", "", q["prompt"])
+                    if not key or key in seen:
+                        continue
+                    seen.add(key)
+                    fresh.append(q)
+                    if len(fresh) >= need:
+                        break
+            if len(fresh) >= need:
+                break
+
         for b in bank:
             note = bank_notes.get(b["id"]) or {}
             b["pitfalls"] = _string_list(note.get("pitfalls"), 2, 2)
             b["steps"] = _string_list(note.get("steps"), 1, 12)
 
-        fresh = []
-        if need > 0 and payload and isinstance(payload.get("new_questions"), list):
-            for raw in payload["new_questions"]:
-                q = _ai_item(raw, item, tname)
-                if q:
-                    fresh.append(q)
-                if len(fresh) >= need:
-                    break
+        analysis = _norm_analysis(analysis_raw, item, topic)
+        questions = bank + fresh
+        problems = []
+        if err:
+            problems.append("AI 解析暂不可用，题库题仍可先练：" + err)
+        if len(questions) < per_item:
+            problems.append("本次可用同类题 %d/%d 道，重复或格式不合格的 AI 题已拦截，可点「重新生成」再试"
+                            % (len(questions), per_item))
+        if not err:
+            if len(analysis["pitfalls"]) != 2 or len(analysis["steps"]) < 3:
+                problems.append("错题解析未完整返回，可点「重新生成」再试")
+            if any(len(b["pitfalls"]) != 2 or len(b["steps"]) < 3 for b in bank):
+                problems.append("部分题库题的思维卡点或分步解析未生成，可点「重新生成」再试")
 
         out.append({
             "n": item["n"],
-            "topicId": item["topicId"],
+            "topicId": topic_id,
             "know": tname,
             "type": item["type"] or "解答",
             "level": item["level"] or "中",
             "lost": item["lost"],
             "prompt": _text(diag.get("question"), 1000),
-            "analysis": _norm_analysis((payload or {}).get("analysis"), item, topic),
-            "questions": bank + fresh,
-            "note": ("AI 解析暂不可用，题库题仍可先练：" + err) if err else "",
+            "analysis": analysis,
+            "questions": questions,
+            "note": "；".join(problems),
         })
 
     return {
