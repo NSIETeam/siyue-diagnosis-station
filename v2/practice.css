@@ -1,0 +1,124 @@
+/* 诊断后个性化推题页。配色跟三件套报告同一套橙纸色；所有选择器收在 .prac 作用域里。 */
+.prac{
+  --o-900:#7A2E00;--o-700:#B8430A;--o-600:#E2570B;--o-500:#F97316;
+  --o-200:#FED7AA;--o-100:#FFEDD5;--o-50:#FFF7ED;
+  --paper:#FFFDFA;--card:#fff;--ink:#2A1B0E;--ink-2:#5C4632;--ink-3:#8A7461;
+  --line:#EFE0CE;--line-2:#F6EADC;--ok:#4B7A3F;--hard:#B33A16;
+}
+.prac{max-width:960px;margin:0 auto;padding:22px 0 72px;color:var(--ink);
+  font:14.5px/1.7 "PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif}
+.prac *{box-sizing:border-box}
+
+.prac-shell{max-width:1350px;margin:0 auto;padding:22px var(--campus-gutter,24px) 60px}
+
+/* 工具条 */
+.prac-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;max-width:960px;margin:0 auto 16px;padding:0}
+.prac-bar .hint{margin-right:auto;font-size:12.5px;color:var(--ink-3)}
+.prac-btn{display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:6px 14px;
+  border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--o-700);
+  font:600 13px/1 inherit;text-decoration:none;cursor:pointer}
+.prac-btn:hover{background:var(--o-50);border-color:var(--o-200)}
+.prac-btn.solid{background:var(--o-600);border-color:var(--o-600);color:#fff}
+.prac-btn.solid:hover{background:var(--o-700)}
+.prac-btn:disabled{opacity:.55;cursor:default}
+
+/* 页头 */
+.prac-head{padding:0 0 16px;border-bottom:2px solid var(--o-500);margin:0 0 18px}
+.prac-eyebrow{font-size:11.5px;letter-spacing:.16em;color:var(--o-700);font-weight:700;margin:0 0 4px}
+.prac-head h1{margin:0 0 6px;font-size:26px;letter-spacing:.01em;font-weight:700;
+  font-family:"Songti SC","STSong",serif}
+.prac-head .sub{margin:0;color:var(--ink-2);font-size:13.5px}
+.prac-head .idline{display:flex;flex-wrap:wrap;gap:6px 20px;margin-top:10px;font-size:12.5px;color:var(--ink-3)}
+.prac-head .idline b{color:var(--ink);font-weight:600}
+
+/* 提示条 */
+.prac-note{margin:0 0 16px;padding:11px 14px;border:1px solid var(--o-200);border-radius:10px;
+  background:var(--o-50);color:var(--o-900);font-size:12.5px;line-height:1.6}
+.prac-note.bad{border-color:#F0C0B4;background:#FDF1ED;color:#8A2B12}
+.prac-note b{font-weight:700}
+
+/* 错题卡 */
+.prac-lost{background:var(--card);border:1px solid var(--line);border-radius:14px;
+  box-shadow:0 1px 2px rgba(120,70,20,.04),0 8px 24px -14px rgba(120,70,20,.18);
+  margin:0 0 20px;overflow:hidden;break-inside:auto}
+.prac-lost-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:13px 18px;
+  background:linear-gradient(100deg,#FFF9F3,#fff);border-bottom:1px solid var(--line-2)}
+.prac-tag{display:inline-flex;align-items:center;padding:2px 9px;border-radius:6px;font-size:11.5px;font-weight:700;
+  background:var(--o-600);color:#fff;letter-spacing:.02em}
+.prac-tag.soft{background:var(--o-50);color:var(--o-700);border:1px solid var(--o-200)}
+.prac-tag.ok{background:#EEF4EB;color:var(--ok);border:1px solid #CFE0C8}
+.prac-lost-head h2{margin:0;font-size:15.5px;font-weight:700}
+.prac-lost-head .m{margin-left:auto;font-size:12px;color:var(--ink-3)}
+.prac-lost-body{padding:16px 18px 18px}
+
+/* 五要素 */
+.prac-sec{margin:0 0 14px}
+.prac-sec:last-child{margin-bottom:0}
+.prac-sec > h3{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:12.5px;font-weight:800;
+  color:var(--o-700);letter-spacing:.06em}
+.prac-sec > h3::before{content:"";width:7px;height:7px;border-radius:2px;background:var(--o-500);flex:none}
+.prac-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.prac-fact{padding:8px 11px;border:1px solid var(--line-2);border-radius:8px;background:#FFFDFB}
+.prac-fact small{display:block;font-size:11px;color:var(--ink-3);letter-spacing:.04em}
+.prac-fact b{display:block;margin-top:1px;font-size:13.5px;font-weight:650}
+.prac-pitfalls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.prac-pitfall{display:flex;gap:8px;padding:9px 12px;border:1px solid #F6D9C2;border-radius:8px;
+  background:var(--o-50);font-size:13px;line-height:1.6;color:var(--ink-2);break-inside:avoid}
+.prac-pitfall .num{flex:none;width:19px;height:19px;border-radius:50%;background:var(--o-600);color:#fff;
+  font-size:11.5px;font-weight:700;display:grid;place-items:center;margin-top:2px}
+.prac-steps{margin:0;padding:0;list-style:none;counter-reset:st}
+.prac-steps li{counter-increment:st;position:relative;padding:0 0 8px 30px;font-size:13.5px;line-height:1.68;
+  color:var(--ink-2);break-inside:avoid}
+.prac-steps li::before{content:counter(st);position:absolute;left:0;top:1px;width:20px;height:20px;
+  border-radius:6px;background:var(--o-100);color:var(--o-700);font-size:11.5px;font-weight:800;
+  display:grid;place-items:center}
+.prac-steps li:last-child{padding-bottom:0}
+
+/* 推题 */
+.prac-qs{display:grid;gap:12px}
+.prac-q{border:1px solid var(--line);border-radius:11px;background:#fff;padding:13px 15px;break-inside:avoid}
+.prac-q.sol{border-style:dashed}
+.prac-q-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-bottom:7px}
+.prac-q-no{font-size:12px;font-weight:800;color:var(--o-700);letter-spacing:.04em}
+.prac-q-know{margin:-1px 0 7px;font-size:12px;color:var(--ink-3);line-height:1.5}
+.prac-q-know b{color:var(--ink-2);font-weight:650}
+.prac-q-prompt{margin:0 0 8px;font-size:14px;line-height:1.75;white-space:pre-wrap;word-break:break-word}
+.prac-choices{margin:0 0 8px;padding:0;list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 16px;
+  font-size:13.5px;color:var(--ink-2)}
+.prac-q .prac-meta{display:grid;gap:8px}
+.prac-ans{margin:0 0 8px;padding:8px 12px;border-radius:8px;background:#F4F9F1;border:1px solid #D8E6D2;
+  font-size:13.5px;color:#2F5425}
+.prac-ans b{font-weight:700;color:#25441D}
+.prac-note-inline{margin:7px 0 0;font-size:12px;color:var(--ink-3)}
+.prac-full{margin-top:2px}
+
+/* 空态与加载 */
+.prac-state{margin:26px auto;max-width:560px;padding:26px 22px;text-align:center;border:1px dashed var(--line);
+  border-radius:14px;background:#fff;color:var(--ink-2);font-size:14px;line-height:1.7}
+.prac-state b{display:block;font-size:15.5px;color:var(--ink);margin-bottom:4px}
+.prac-spin{display:inline-block;width:16px;height:16px;margin-right:8px;border:2px solid var(--o-200);
+  border-top-color:var(--o-600);border-radius:50%;vertical-align:-3px;animation:prac-rot .8s linear infinite}
+@keyframes prac-rot{to{transform:rotate(360deg)}}
+
+@media (max-width:720px){
+  .prac{padding:14px 12px 56px}
+  .prac-facts{grid-template-columns:1fr}
+  .prac-pitfalls{grid-template-columns:1fr}
+  .prac-choices{grid-template-columns:1fr}
+  .prac-head h1{font-size:22px}
+  .prac-lost-body{padding:14px 13px 15px}
+  .prac-lost-head{padding:12px 13px}
+  .prac-lost-head .m{margin-left:0;flex-basis:100%}
+}
+@media print{
+  @page{size:A4;margin:11mm}
+  body.campus-app{padding-left:0!important}
+  .site-header,.campus-rail,.prac-bar,.prac-note{display:none!important}
+  .prac-shell{max-width:none;padding:0!important}
+  .prac{max-width:none;padding:0;font-size:12.5px}
+  .prac-lost{box-shadow:none;break-inside:auto}
+  .prac-q{box-shadow:none}
+  .prac-lost{break-inside:auto}
+  .prac-q,.prac-pitfall,.prac-steps li{break-inside:avoid}
+  .prac-full[hidden]{display:none!important}
+}

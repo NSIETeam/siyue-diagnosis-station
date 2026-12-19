@@ -923,6 +923,8 @@
     if (edit) edit.addEventListener('click', function () { openEditor(record, root); });
     var back = document.getElementById('rpt-back');
     if (back) back.href = 'v2/paper.html?record=' + record.id;
+    var practice = document.getElementById('rpt-practice');
+    if (practice) practice.href = 'v2/practice.html?record=' + encodeURIComponent(record.id);
     $$('[data-role-btn]').forEach(function (b) {
       b.addEventListener('click', function () { setRole(b.getAttribute('data-role-btn'), root); });
     });

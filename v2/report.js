@@ -582,8 +582,10 @@
     var btnToggle = document.getElementById('rpt-toggle');
     var btnEdit = document.getElementById('rpt-edit');
     var btnBack = document.getElementById('rpt-back');
+    var btnPractice = document.getElementById('rpt-practice');
 
     if (btnPrint) btnPrint.addEventListener('click', function () { win.print(); });
+    if (btnPractice) btnPractice.href = 'v2/practice.html?record=' + encodeURIComponent(record.id);
     if (btnToggle) btnToggle.addEventListener('click', function () {
       var ds = Array.prototype.slice.call(document.querySelectorAll('details'));
       var anyClosed = ds.some(function (d) { return !d.open; });

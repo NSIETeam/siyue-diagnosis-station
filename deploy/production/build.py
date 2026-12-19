@@ -41,7 +41,7 @@ for file in web.rglob("*.html"):
 shutil.copy2(HERE/"login.js",web/"login.js")
 shutil.copy2(args.manual,web/"manual.pdf")
 (web/"credits.txt").write_text("本站的知识点、先修关系与题库数据以 CC BY-NC 4.0 授权使用，版权归原作者所有，署名信息见代码仓库的 CREDITS.md。界面、题型、诊断流程、报告体系与部署配置为本项目自有实现。许可条款见 https://creativecommons.org/licenses/by-nc/4.0/legalcode 。\n")
-for file in ("app.py","bank_bridge.py","bank_items.py","bank_search.py","siyue-diagnostics.service","nginx.conf"):
+for file in ("app.py","bank_bridge.py","bank_items.py","bank_search.py","practice.py","siyue-diagnostics.service","nginx.conf"):
     shutil.copy2(HERE/file,dest/file)
 wheel_dir=dest/"lib"
 # Official PyPI wheel, zero third-party runtime dependencies.

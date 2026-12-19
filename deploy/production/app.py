@@ -20,6 +20,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlencode
 
 import bank_search
+import practice
 
 ROOT = Path(os.environ.get("DIAG_WEB", "/opt/siyue-diagnostics/current/web")).resolve()
 DB = os.environ.get("DIAG_DB", "/var/lib/siyue-diagnostics/activity.sqlite3")
@@ -41,7 +42,7 @@ ANNOT_TAG_NAME = dict(copy="文案", layout="布局", interact="交互", data="�
 ANNOT_PAGE_RE = re.compile(r"^[A-Za-z0-9_./-]{1,120}$")
 ANNOT_LOCK = threading.Lock()
 DEV = os.environ.get("DIAG_DEV") == "1"
-EVENTS = dict(bank_searched="查找联合题库", report_observation_saved="保存报告观察", practice_printed="打印诊断练习题单", school_paper_updated="更新校卷样本", diagnostic_started="开始诊断", diagnostic_paused="暂存诊断", diagnostic_resumed="继续诊断",
+EVENTS = dict(bank_searched="查找联合题库", report_observation_saved="保存报告观察", practice_printed="打印诊断练习题单", practice_recommended="生成个性化推题", school_paper_updated="更新校卷样本", diagnostic_started="开始诊断", diagnostic_paused="暂存诊断", diagnostic_resumed="继续诊断",
               diagnostic_completed="完成诊断", diagnostic_abandoned="结束未完成诊断",
               diagnostic_report_opened="查看诊断报告", report_opened="查看诊断报告",
               diagnostic_retest_started="开始复测", retest_started="开始复测", student_saved="保存学生登记",
@@ -50,6 +51,7 @@ EVENTS = dict(bank_searched="查找联合题库", report_observation_saved="保�
               profile_deleted="删除学生档案", backup_exported="导出档案备份", backup_imported="导入档案备份",
               wrongbook_changed="更新错题本", graph_selected="查看知识点")
 PAGES = {"v2/index.html":"打开新版学情诊断","v2/sample.html":"查看示例诊断报告","v2/paper.html":"打开试卷诊断",
+         "v2/practice.html":"打开个性化推题",
          "index.html":"打开诊断首页","explore/index.html":"打开知识图谱","diagnose/index.html":"打开高级诊断",
          "children/history.html":"打开诊断历史","children/index.html":"打开学生档案","wrongbook/index.html":"打开错题本",
          "finals/index.html":"打开补漏计划","kp/index.html":"打开知识点索引","kp/detail":"打开知识点资料",
@@ -84,6 +86,10 @@ def initialize():
         if "report" not in cols:
             conn.execute("ALTER TABLE paper ADD COLUMN report TEXT")
         conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS paper_share_token ON paper(share_token) WHERE share_token IS NOT NULL")
+        # 诊断后的个性化推题：按记录缓存，记录改了就重算
+        conn.execute("""CREATE TABLE IF NOT EXISTS practice (
+                    paper_id TEXT PRIMARY KEY, stamp TEXT NOT NULL,
+                    payload TEXT NOT NULL, updated_at TEXT NOT NULL)""")
 
 def record(actor, event_id, action, subject="", count=None):
     with closing(database()) as conn, conn:
@@ -968,6 +974,147 @@ def model_api(env, action, actor, method, head, reply):
     return reply(200, json.dumps(model_public(), ensure_ascii=False), "application/json; charset=utf-8")
 
 
+def model_chat(cfg, messages, max_tokens=2000):
+    """用当前模型配置发一次对话，返回回复正文。服务端出站前先过 model_endpoint 的白名单。"""
+    import ssl
+    from http.client import HTTPSConnection
+    from urllib.parse import urlsplit
+    if not str(cfg.get("apiKey") or ""):
+        raise RuntimeError("还没配置模型密钥")
+    if not str(cfg.get("model") or ""):
+        raise RuntimeError("还没配置模型名")
+    url, _, err = model_endpoint(cfg.get("baseUrl"))
+    if err:
+        raise RuntimeError(err)
+    parts = urlsplit(url)
+    try:
+        timeout = min(150, max(10, int(cfg.get("timeout") or 60)))
+    except (TypeError, ValueError):
+        timeout = 60
+    try:
+        temperature = min(1.0, max(0.0, float(cfg.get("temperature", 0.3))))
+    except (TypeError, ValueError):
+        temperature = 0.3
+    payload = json.dumps({
+        "model": str(cfg["model"]), "messages": messages, "temperature": temperature,
+        "max_completion_tokens": int(max_tokens), "thinking": {"type": "disabled"}, "stream": False,
+    }).encode("utf-8")
+    conn = None
+    try:
+        conn = HTTPSConnection(parts.hostname, parts.port or 443, timeout=timeout,
+                               context=ssl.create_default_context())
+        conn.request("POST", parts.path or "/chat/completions", body=payload,
+                     headers={"Content-Type": "application/json", "Accept": "application/json",
+                              "User-Agent": "siyue-diagnostics/practice",
+                              "Authorization": "Bearer " + str(cfg["apiKey"])})
+        res = conn.getresponse()
+        raw = res.read(4 * 1024 * 1024)
+    except (OSError, HTTPException) as exc:
+        raise RuntimeError("模型接口连不上：" + str(exc)[:120])
+    finally:
+        if conn is not None:
+            conn.close()
+    if res.status != 200:
+        raise RuntimeError("模型接口 HTTP %d：%s" % (res.status, raw[:200].decode("utf-8", "replace")))
+    try:
+        parsed = json.loads(raw.decode("utf-8", "replace"))
+        choice = (parsed.get("choices") or [{}])[0] or {}
+        text = str((choice.get("message") or {}).get("content") or "")
+    except (ValueError, AttributeError, IndexError):
+        raise RuntimeError("模型返回格式看不懂")
+    if not text.strip():
+        raise RuntimeError("模型没有返回内容")
+    return text
+
+
+def practice_cache_get(pid, stamp):
+    with closing(database()) as conn:
+        row = conn.execute("SELECT payload FROM practice WHERE paper_id=? AND stamp=?", (pid, stamp)).fetchone()
+    if not row:
+        return None
+    try:
+        return json.loads(row["payload"])
+    except ValueError:
+        return None
+
+
+def practice_cache_put(pid, stamp, payload):
+    text = json.dumps(payload, ensure_ascii=False)
+    with closing(database()) as conn, conn:
+        conn.execute("""INSERT INTO practice(paper_id, stamp, payload, updated_at) VALUES (?,?,?,?)
+                        ON CONFLICT(paper_id) DO UPDATE SET stamp=excluded.stamp, payload=excluded.payload,
+                        updated_at=excluded.updated_at""",
+                     (pid, stamp, text, datetime.now(TZ).isoformat(timespec="seconds")))
+
+
+def practice_api(env, actor, method, head, reply):
+    """诊断后的个性化推题与解析：同源 POST，只能读自己的记录；记录没改就走缓存。"""
+    if method != "POST":
+        return reply(405)
+    if env.get("HTTP_X_DIAGNOSTICS_USER") != actor["key"]:
+        return reply(403)
+    if env.get("HTTP_ORIGIN") != ORIGIN or env.get("HTTP_SEC_FETCH_SITE") not in (None, "same-origin"):
+        return reply(403)
+    if env.get("CONTENT_TYPE", "").split(";")[0] != "application/json":
+        return reply(415)
+    try:
+        size = int(env.get("CONTENT_LENGTH") or "0")
+        if not 1 <= size <= 8192:
+            return reply(413)
+        body = json.loads(env["wsgi.input"].read(size))
+    except (ValueError, TypeError):
+        return reply(400)
+    if not isinstance(body, dict):
+        return reply(400)
+
+    def bad(message):
+        return reply(400, json.dumps({"error": message}, ensure_ascii=False), "application/json; charset=utf-8")
+
+    pid = paper_text(body.get("id"), 40)
+    if not pid:
+        return bad("缺少诊断记录编号")
+    with closing(database()) as conn:
+        row = paper_owned(actor, pid, conn)
+    if not row:
+        return reply(404, "没有找到这条诊断记录")
+    rec = dict(row)
+    try:
+        rec["verdicts"] = json.loads(rec.get("verdicts") or "[]")
+    except ValueError:
+        rec["verdicts"] = []
+    stamp = str(rec.get("updated_at") or "")
+    refresh = body.get("refresh") is True
+
+    if not refresh:
+        cached = practice_cache_get(pid, stamp)
+        if cached is not None:
+            return reply(200, json.dumps(cached, ensure_ascii=False), "application/json; charset=utf-8")
+
+    cfg = model_read()
+
+    def chat(messages, max_tokens=2000):
+        return model_chat(cfg, messages, max_tokens)
+
+    try:
+        result = practice.recommend(rec, ROOT, chat=chat)
+    except Exception as exc:  # 题库文件缺失等基础设施错误
+        return reply(502, json.dumps({"error": "推题生成失败", "detail": str(exc)[:200]},
+                                     ensure_ascii=False), "application/json; charset=utf-8")
+    result["record"] = {
+        "id": pid, "student": str(rec.get("student_name") or ""), "title": str(rec.get("title") or ""),
+        "subject": str(rec.get("subject") or ""), "created_at": str(rec.get("created_at") or ""),
+    }
+    try:
+        practice_cache_put(pid, stamp, result)
+    except sqlite3.Error:
+        pass  # 缓存写不进去不影响这次返回
+    try:
+        record(actor, str(uuid.uuid4()), "practice_recommended", rec.get("subject") or "")
+    except Exception:
+        pass
+    return reply(200, json.dumps(result, ensure_ascii=False), "application/json; charset=utf-8")
+
+
 def application(env, start):
     path, method = env["PATH_INFO"], env["REQUEST_METHOD"]
     head = method=="HEAD"
@@ -980,7 +1127,7 @@ def application(env, start):
         return reply(404)
     api = rel.startswith("api/")
     if (method not in ("GET","HEAD","POST") or (method=="POST" and rel!="api/events"
-            and not rel.startswith(("api/paper/", "api/annotate/", "api/model/")))):
+            and not rel.startswith(("api/paper/", "api/annotate/", "api/model/", "api/practice/")))):
         return reply(405)
     if rel=="login.js" and method in ("GET","HEAD"):
         return reply(200,(ROOT/rel).read_bytes(),"text/javascript; charset=utf-8")
@@ -1002,6 +1149,8 @@ def application(env, start):
         return annot_api(env, rel[len("api/annotate/"):], actor, method, head, reply)
     if rel.startswith("api/model/"):
         return model_api(env, rel[len("api/model/"):], actor, method, head, reply)
+    if rel == "api/practice/recommend":
+        return practice_api(env, actor, method, head, reply)
     if rel == "api/bank/search":
         if method != "GET":
             return reply(405)
