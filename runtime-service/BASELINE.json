@@ -1,0 +1,6 @@
+{
+  "module": "diagnostics",
+  "production_baseline": "20261219-practice",
+  "snapshot_date": "2026-12-20",
+  "kind": "audited-source-overlay"
+}

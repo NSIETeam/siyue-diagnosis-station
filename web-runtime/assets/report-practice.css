@@ -1,0 +1,33 @@
+.cnm-practice-head {display:grid;grid-template-columns:auto 1fr;column-gap:14px;align-items:center}
+.cnm-practice-logo {grid-row:span 2;object-fit:contain;width:82px;height:48px}
+.cnm-practice-head h2,.cnm-practice-head p {margin:0}
+.cnm-practice-actions {display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:1rem 0}
+.cnm-practice-actions input {width:auto}
+.cnm-practice-question {border-top:1px solid #ccc;padding:.7rem 0;overflow-wrap:anywhere}
+.cnm-practice-question h4 {margin:0 0 .4rem}.cnm-practice-question small {display:block;color:#555}
+.cnm-practice-figure {display:block;max-width:100%;max-height:180px}
+.cnm-practice-answer,.cnm-print-source,#print-practice-only {display:none}
+.teacher-edition .cnm-practice-answer {display:block}
+@media print {
+ body:has(> #print-practice-only) > :not(#print-practice-only){display:none!important}
+ .report-insights .cnm-practice-sheet{display:none!important}
+ body > #print-practice-only {display:block!important;color:#111;line-height:1.45;font-size:11pt}
+ #print-practice-only .cnm-practice-logo {width:34mm;height:16mm}
+ #print-practice-only .cnm-practice-actions{display:none!important}
+ #print-practice-only article {break-inside:avoid;padding-bottom:9mm}
+ #print-practice-only a {color:#111}#print-practice-only .cnm-print-source {display:block;font-size:8pt;overflow-wrap:anywhere}
+ #print-practice-only:not(.teacher-edition) .cnm-practice-answer {display:none!important}
+}
+.cnm-practice-references {margin-top:1.4rem}
+.cnm-practice-reference {margin:.5rem 0;overflow-wrap:anywhere}
+.cnm-practice-reference > span,.cnm-practice-source {display:block}
+.cnm-practice-status:empty,.cnm-practice-references ul:empty {display:none}
+@media print {
+ #print-practice-only .cnm-practice-status button {display:none!important}
+ #print-practice-only .cnm-practice-reference {break-inside:avoid}
+}
+.cnm-practice-preview { margin-top:.5rem; }
+.cnm-practice-preview > summary { cursor:pointer; font-weight:600; }
+@media print {
+  #print-practice-only .cnm-practice-preview > summary { display:none }
+}
